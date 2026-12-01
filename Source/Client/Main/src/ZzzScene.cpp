@@ -5724,7 +5724,16 @@ void SceneDispatch(HDC hDC)
         break;
     }
 
+#ifdef CUSTOM_FIX_MINIMIZED_KILL_GL
+    // CUSTOM (CUSTOM_FIX_MINIMIZED_KILL_GL): test after 0x00522247, CALL KillGLWindowEx at 0x005237B5 - the
+    // original destroys the OpenGL context and the text DC when g_iNoMouseTime > 31. The WinMain loop resets
+    // the counter before SceneDispatch whenever the window is not minimized, so this only fires with the
+    // window minimized AND active; the original then closed the client. In window mode it survives without a
+    // context: black or frozen screen on return. Not while minimized; restored, nothing changes.
+    if (g_iNoMouseTime > 31 && !IsIconic(g_hWnd))
+#else
     if (g_iNoMouseTime > 31)
+#endif
     {
         SendHackingChecked(0x02, 0x00);
         KillGLWindowEx();

@@ -137,6 +137,9 @@
 #ifdef DEV_NO_LAUNCHER
 #include "Dev/Launcher.h"
 #endif
+#ifdef CUSTOM_TRAY_MODE
+#include "Custom/TrayMode.h"
+#endif
 
 HDC       g_hDC = NULL;
 HGLRC     g_hRC = NULL;
@@ -628,6 +631,16 @@ LRESULT CALLBACK WndProcWz(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     if (WinModeWndProc(hWnd, msg, wParam, lParam, &lCustomResult))
     {
         return lCustomResult;
+    }
+#endif
+
+#ifdef CUSTOM_TRAY_MODE
+    // CUSTOM (CUSTOM_TRAY_MODE): 0x00414190 - the original has nothing here. F12 hides the window to the tray
+    // and the click on the icon brings it back (Kayito's TrayMode, see src/Custom/TrayMode.h).
+    LRESULT lTrayResult;
+    if (TrayModeWndProc(hWnd, msg, wParam, lParam, &lTrayResult))
+    {
+        return lTrayResult;
     }
 #endif
 
@@ -1775,7 +1788,16 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
                         }
 
                         SetTimer(g_hWnd, WINDOWMINIMIZED_TIMER, 1 * 1000, NULL);
+#ifdef CUSTOM_FIX_MINIMIZED_LOADING_WORLD
+                        // CUSTOM (CUSTOM_FIX_MINIMIZED_LOADING_WORLD): 0x00420834 - the original writes
+                        // 0x7452FD to LoadingWorld here (MOV [0x08311084], 0x7452FD). It relied on the timer
+                        // above closing the minimized client; with that close disarmed (window mode), the
+                        // value stays and, back from the minimized state, RenderMainScene draws nothing and
+                        // the interface ignores input while LoadingWorld > 30: black or frozen screen.
+                        // Here LoadingWorld is not touched.
+#else
                         LoadingWorld = 0x7452FD;
+#endif
                     }
 
                     if (!IsIconic(g_hWnd))
@@ -1791,8 +1813,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
                 }
                 else
                 {
+#ifdef CUSTOM_FIX_INACTIVE_WINDOW_GRAB
+                    // CUSTOM (CUSTOM_FIX_INACTIVE_WINDOW_GRAB): 0x00420FE6 / 0x00420FF3 - the original calls
+                    // SetForegroundWindow + SetFocus on every pass while the window is inactive (in fullscreen,
+                    // to pull the game back). In window mode this tries to steal the focus from whatever the
+                    // player switched to, and it activates the window while minimized or in the tray. Not here.
+#else
                     SetForegroundWindow(g_hWnd);
                     SetFocus(g_hWnd);
+#endif
 
                     if (g_iInactiveWarning > 1)
                     {
@@ -1809,7 +1838,13 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
                     {
                         g_iInactiveWarning++;
                         g_bMinimizedEnabled = TRUE;
-#if defined(DEV_WINDOW_MODE)
+#if defined(CUSTOM_FIX_INACTIVE_WINDOW_GRAB)
+                        // CUSTOM (CUSTOM_FIX_INACTIVE_WINDOW_GRAB): 0x0042142A / 0x00421516 - the first two
+                        // times the window goes inactive the original minimizes and maximizes it (window mode:
+                        // SW_SHOWNA + SW_RESTORE), which brings it straight back: minimizing only works from
+                        // the third try on, and the tray would be undone. Not here; the counter and the flag stay.
+                        g_bMinimizedEnabled = FALSE;
+#elif defined(DEV_WINDOW_MODE)
                         // DEV (DEV_WINDOW_MODE): 0x0042142A and 0x00421516 - the original minimizes
                         // (SW_MINIMIZE) and maximizes (SW_MAXIMIZE) the window; in window mode that would
                         // make it fill the whole screen. Here SW_SHOWNA (nothing visible) and SW_RESTORE.
