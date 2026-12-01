@@ -52,15 +52,15 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
 - version `0.97.04` and serial `EMUSrvZergNM097d` (`MuServer/Data/lang/kor/commonloc.cfg`);
 - `MuServer/Data/lang/kor/CheckSum.dat` was generated from the client's `main.exe`. If the client
   exe changes, the GameServer disconnects players right after character select; open
-  `MuServer/CheckSumGen.exe`, click **Generate** and restart the GameServer;
+  `MuServer/tools/CheckSumGen.exe`, click **Generate** and restart the GameServer;
 - the item table (`item(Kor).txt`) matches the client's `Item.bmd`, so the attack-speed check does
   not disconnect players;
 - wings in the character set use the format this `main.exe` reads.
 
 ## 4. Edit accounts, characters and items (ZoneEditor)
 
-`MuServer/ZoneEditor.exe` is an editor for accounts, characters, inventory and vault, in a ZoneEmu-kit
-window (language button EN, PT, ES, VI). Run it from `MuServer/`: it reads the SQL Server connection from
+`MuServer/tools/ZoneEditor.exe` is an editor for accounts, characters, inventory and vault, in a ZoneEmu-kit
+window (language button EN, PT, ES, VI). It reads the SQL Server connection from
 `EMU/config.xml` (`<DataBase>`) and the item names and sizes from `Data/lang/kor/item(Kor).txt`, looking
 for them in up to 4 parent folders. If the connection fails, it opens a dialog to type the server, user
 and password (the password stays in memory only).

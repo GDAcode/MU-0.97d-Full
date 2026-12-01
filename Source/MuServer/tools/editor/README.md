@@ -7,7 +7,7 @@ at the top; the choice is saved in `ZoneUi.ini` next to the exe).
 
 ## Usage
 
-Put `ZoneEditor.exe` in the server folder (`MuServer\`) and open it. It walks up to 4 folders looking for:
+Put `ZoneEditor.exe` in `MuServer\tools\` and open it. It walks up to 4 folders looking for:
 
 - `EMU\config.xml`: the database (`<DataBase>`: `Host`, `User`, `Pass`, `DB`) and the `<JoinServer><MD5>`;
 - `Data\lang\kor\item(Kor).txt`: name, size and durability of each item (CP949, read like the GS
