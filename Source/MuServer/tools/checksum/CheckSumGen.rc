@@ -1,0 +1,11 @@
+// CheckSumGen.rc: resources. ASCII only. The zoneui folder is in the rc include path (through linking
+// the zoneui target): that is how rc finds zoneui.rc2, the fonts and the res folder.
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP			ICON	"res\\zoneemu.ico"
+
+1 RT_MANIFEST "CheckSumGen.manifest"
+
+// The zoneui embedded fonts (RCDATA). Always at the end of the .rc.
+#include "zoneui.rc2"

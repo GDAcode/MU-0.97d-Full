@@ -55,4 +55,4 @@ Two distribution patches originally made inside the `.text` segment are integrat
    - **Test Account:** Username `test` / Password `test`.
 
 > **⚠️ CheckSum Warning**
-> The GameServer explicitly verifies the client executable. `MuServer/Data/lang/kor/CheckSum.dat` is pre-generated to match the `Client/main.exe` shipped in this repository. If you rebuild `main.exe`, the binary bytes will change, and the server will disconnect you immediately after character selection until you generate a new table for it. *(Note: The CheckSum generator is not included in this package).*
+> The GameServer explicitly verifies the client executable. `MuServer/Data/lang/kor/CheckSum.dat` is pre-generated to match the `Client/main.exe` shipped in this repository. If you rebuild `main.exe`, the binary bytes will change, and the server will disconnect you immediately after character selection until you generate a new table for it. To fix it, run `MuServer/CheckSumGen.exe`: it finds `Client/main.exe` and the table by itself, tells whether they match and rebuilds the table with one click, then restart the GameServer (source in `Source/MuServer/tools/checksum`).

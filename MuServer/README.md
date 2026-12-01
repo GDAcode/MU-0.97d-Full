@@ -51,8 +51,8 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
 
 - version `0.97.04` and serial `EMUSrvZergNM097d` (`MuServer/Data/lang/kor/commonloc.cfg`);
 - `MuServer/Data/lang/kor/CheckSum.dat` was generated from the client's `main.exe`. If the client
-  exe changes, the GameServer disconnects players right after character select; generate a new
-  table for the new exe;
+  exe changes, the GameServer disconnects players right after character select; open
+  `MuServer/CheckSumGen.exe`, click **Generate** and restart the GameServer;
 - the item table (`item(Kor).txt`) matches the client's `Item.bmd`, so the attack-speed check does
   not disconnect players;
 - wings in the character set use the format this `main.exe` reads.
