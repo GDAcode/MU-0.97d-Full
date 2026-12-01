@@ -37,7 +37,7 @@
 
 #include <windows.h>
 
-#define ZUI_VERSION		2
+#define ZUI_VERSION		3		// 3: host area (ZuiSetContent) and sidebar item by command (ZuiServerItem.cmd)
 
 // State of a server or connection. Never by color alone: the sidebar writes the status text
 // (ZuiServerItem.status) and draws a filled dot (up) or a ring (down).
@@ -240,7 +240,10 @@ struct ZuiServerItem
 	int				level;			// 0 or 1
 	BOOL			current;		// the current window (stays highlighted and is not clickable)
 	const wchar_t *	wndClass;		// click: FindWindow(wndClass, wndTitle) and brings it to the front.
-	const wchar_t *	wndTitle;		// Both NULL: the item is not clickable.
+	const wchar_t *	wndTitle;		// Both NULL (and cmd 0): the item is not clickable.
+	UINT			cmd;			// (version 3) != 0: the click sends WM_COMMAND(cmd) to the window itself, in the
+									// place of FindWindow. For navigating between host screens; the item of the
+									// current screen goes with current TRUE.
 };
 
 // Card in the main area (up to ZUI_MAX_CARDS, side by side).
@@ -299,6 +302,24 @@ void		ZuiLogAddA(ZuiWindow *w, int kind, const SYSTEMTIME *time, const char *tex
 void		ZuiLogClear(ZuiWindow *w);
 // notice != NULL: hides the lines and shows that notice instead.
 void		ZuiLogSetNotice(ZuiWindow *w, const wchar_t *notice);
+
+// Host area (version 3). In the default mode the main area has the cards and the log. In
+// ZUI_CONTENT_HOST mode, what lies between the top (and the cards, if any) and the log belongs to the host: the library
+// paints only the background there, and the host puts child windows in the rectangle (the host ones stay on top of the drawing,
+// because the window has WS_CLIPCHILDREN). The log moves to the bottom strip, logHeight px tall
+// (0: no log; below 90 px the log does not appear). The rectangle is in client coordinates and changes with
+// the window size, the sidebar, the cards and the menu: the callback reports each change (and right
+// when registered, if a rectangle already exists); ZuiGetContentRect reads the current one (FALSE: empty, or default
+// mode). The keyboard of the child windows belongs to the host (IsDialogMessage in the loop, for example).
+enum ZuiContentMode
+{
+	ZUI_CONTENT_DEFAULT	= 0,	// cards and log
+	ZUI_CONTENT_HOST	= 1,	// cards, host area and log at the bottom
+};
+typedef void (*ZuiContentCallback)(ZuiWindow *w, const RECT *rc, void *ctx);
+void		ZuiSetContent(ZuiWindow *w, int mode, int logHeight);
+BOOL		ZuiGetContentRect(ZuiWindow *w, RECT *rc);
+void		ZuiSetContentCallback(ZuiWindow *w, ZuiContentCallback cb, void *ctx);
 
 // Strip for legacy painting: a child window (CS_OWNDC) in the log panel footer, with the DC already
 // set up (mono font, theme text and background color, shifted origin). Old code that

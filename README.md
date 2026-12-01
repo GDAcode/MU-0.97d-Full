@@ -58,3 +58,6 @@ Two distribution patches originally made inside the `.text` segment are integrat
 
 > **⚠️ CheckSum Warning**
 > The GameServer explicitly verifies the client executable. `MuServer/Data/lang/kor/CheckSum.dat` is pre-generated to match the `Client/main.exe` shipped in this repository. If you rebuild `main.exe`, the binary bytes will change, and the server will disconnect you immediately after character selection until you generate a new table for it. To fix it, run `MuServer/CheckSumGen.exe`: it finds `Client/main.exe` and the table by itself, tells whether they match and rebuilds the table with one click, then restart the GameServer (source in `Source/MuServer/tools/checksum`).
+
+> **ZoneEditor**
+> `MuServer/ZoneEditor.exe` edits accounts, characters, inventory and vault straight in the SQL Server database. It reads the connection from `MuServer/EMU/config.xml`, does not save the character, inventory or vault of an account that is online, and copies the stored inventory or vault to `backup\` before saving. Items appear in 3D as in the game, read from `Client/Data` (with a switch for the simple mode), and the tooltip follows the interface language. See `MuServer/README.md` (source in `Source/MuServer/tools/editor`).

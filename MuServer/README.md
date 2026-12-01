@@ -57,7 +57,29 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
   not disconnect players;
 - wings in the character set use the format this `main.exe` reads.
 
-## 4. Build from source
+## 4. Edit accounts, characters and items (ZoneEditor)
+
+`MuServer/ZoneEditor.exe` is an editor for accounts, characters, inventory and vault, in a ZoneEmu-kit
+window (language button EN, PT, ES, VI). Run it from `MuServer/`: it reads the SQL Server connection from
+`EMU/config.xml` (`<DataBase>`) and the item names and sizes from `Data/lang/kor/item(Kor).txt`, looking
+for them in up to 4 parent folders. If the connection fails, it opens a dialog to type the server, user
+and password (the password stays in memory only).
+
+- It does not save the character, inventory or vault of an account that is online
+  (`MEMB_STAT.ConnectStat = 1`): the GameServer keeps them in memory and rewrites them on exit. Account
+  data (e-mail, password, ban) can be saved after a confirmation.
+- Nothing is saved until you click **Save** (Ctrl+S).
+- Before saving an inventory or a vault, the blob stored in the database is copied to `backup\` next to
+  the exe; **Restore** loads one of those files back.
+- Every save is written to the window log and to `ZoneEditor.log` (never passwords).
+- Items are drawn in 3D as in the game, using the files in `Client/Data`: the editor finds them by itself
+  when the `Client` folder is next to `MuServer`, or you pick the folder in **File > Client folder**. A
+  switch (**File > Items in 3D**, or the checkbox on the grid) goes back to the simple mode. The tooltip
+  follows the language of the interface.
+
+Source and details: `Source/MuServer/tools/editor`.
+
+## 5. Build from source
 
 Visual Studio 2022 with "Desktop development with C++" (MFC not needed).
 
@@ -70,6 +92,15 @@ cmake --build --preset release
 
 Output: `Source/MuServer/build/vs2022-win32/Release/GameServer.exe` (copy `mumsg.dll` next to it, or use the
 one in `MuServer/GameServer`).
+
+ZoneEditor and CheckSumGen are separate projects, also from `Source/MuServer/`:
+
+```
+cmake -S tools/editor -B build/editor -A Win32
+cmake --build build/editor --config Release
+```
+
+(use `tools/checksum` and `build/checksum` for CheckSumGen). Output: `build/editor/Release/ZoneEditor.exe`.
 
 EMU, from a "Developer Command Prompt for VS 2022" in `Source/MuServer/`:
 
