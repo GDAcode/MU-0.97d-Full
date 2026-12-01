@@ -20,3 +20,46 @@
 //     afterwards (skills, map) still reuse the item textures with the same name.
 #define CUSTOM_TEX_RANGE
 #define CUSTOM_TEX_EXTRA        0x200
+
+// Minimizing in window mode (DEV_WINDOW_MODE). The original closes itself when minimized or inactive; window
+// mode swallows that close, and what the original did on the way to it is left behind. Three fixes, brought
+// from SpdMu97x (FIX_MINIMIZED_LOADING_WORLD, FIX_MINIMIZED_KILL_GL, FIX_INACTIVE_WINDOW_GRAB):
+//
+//   CUSTOM_FIX_MINIMIZED_LOADING_WORLD - black or frozen screen after minimizing.
+//   - WinMain loop (0x00420834): each idle pass adds 1 to g_iNoMouseTime, reset only while the window is
+//     not minimized. Minimized, nothing is drawn and the loop spins thousands of times per second: in well
+//     under a second it reaches the branch that warns the server (SendHackingChecked(1), once), turns on
+//     WINDOWMINIMIZED_TIMER and writes LoadingWorld = 0x7452FD (7.6 million). In the original the timer then
+//     closed the client; in window mode the client survives with LoadingWorld poisoned: RenderMainScene
+//     returns without drawing and the interface ignores input while LoadingWorld > 30, and it only goes
+//     down by 1 per frame - days.
+//   - the fix only skips the LoadingWorld write; the server warning and the timer stay as in the original.
+//
+//   CUSTOM_FIX_MINIMIZED_KILL_GL - black or frozen screen after minimizing, part 2.
+//   - while inactive, the WinMain loop calls SetForegroundWindow / SetFocus on every pass; with the window
+//     minimized this ACTIVATES it without restoring it (g_bWndActive = true). Active and minimized, the loop
+//     no longer resets g_iNoMouseTime and SceneDispatch runs: at its end, g_iNoMouseTime > 31 sends
+//     SendHackingChecked(2) and calls KillGLWindowEx (0x005237B5), which destroys the OpenGL context and
+//     the text DC. The original closed the client right after; window mode keeps it open, without a context.
+//   - the fix skips that test while the window is minimized. Restored it never fires anyway (the loop
+//     resets the counter first), so nothing else changes.
+//
+//   CUSTOM_FIX_INACTIVE_WINDOW_GRAB - the window comes back by itself the first two times it is minimized.
+//   - WinMain loop, inactive branch: on every pass the original calls SetForegroundWindow + SetFocus
+//     (0x00420FE6 / 0x00420FF3), and the first two times it minimizes and maximizes the window (0x0042142A /
+//     0x00421516; in window mode: SW_SHOWNA + SW_RESTORE). In fullscreen this pulled the game back to the
+//     front; in window mode it restores the window the player just minimized, tries to steal the focus
+//     from the program the player switched to, and would undo the tray (CUSTOM_TRAY_MODE).
+//   - the fix drops those window calls; the inactivity counter, the flag and the timer stay.
+#define CUSTOM_FIX_MINIMIZED_LOADING_WORLD
+#define CUSTOM_FIX_MINIMIZED_KILL_GL
+#define CUSTOM_FIX_INACTIVE_WINDOW_GRAB
+
+// Tray mode, modelled on the Kayito client's TrayMode - src/Custom/TrayMode.cpp. Brought from SpdMu97x
+// (SPD_TRAY_MODE).
+//   - WndProcWz, 0x00414190 (start): F12 with the window focused hides it and adds the tray icon (balloon
+//     "I'm Here"); a left click on the icon shows it again. Kayito sees the F12 through a global keyboard
+//     hook; here it is the window's own WM_KEYDOWN.
+//   - needs CUSTOM_FIX_INACTIVE_WINDOW_GRAB: without it the inactive branch of the WinMain loop pulls the
+//     hidden window back.
+#define CUSTOM_TRAY_MODE

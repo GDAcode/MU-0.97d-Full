@@ -51,6 +51,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\Custom\TrayMode.cpp">
+      <Filter>Custom</Filter>
+    </ClCompile>
     <ClCompile Include="src\Dev\Launcher.cpp">
       <Filter>Dev</Filter>
     </ClCompile>
@@ -198,6 +201,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Custom\Custom.h">
+      <Filter>Custom</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Custom\TrayMode.h">
       <Filter>Custom</Filter>
     </ClInclude>
     <ClInclude Include="src\Dev\Dev.h">
