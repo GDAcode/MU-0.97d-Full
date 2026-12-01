@@ -17,6 +17,7 @@
 
 #include "_define.h"
 #include "Custom/Custom.h"
+#include "Custom/KeyFocus.h"
 #include "_enum.h"
 #include "ZzzMathLib.h"
 #include "structs.h"

@@ -123,6 +123,7 @@
     <ClCompile Include="src\ZzzScene.cpp" />
     <ClCompile Include="src\ZzzTexture.cpp" />
     <ClCompile Include="src\StubSpider.cpp" />
+    <ClCompile Include="src\Custom\KeyFocus.cpp" />
     <ClCompile Include="src\Custom\TrayMode.cpp" />
     <ClCompile Include="src\Dev\WinMode.cpp" />
     <ClCompile Include="src\Dev\Launcher.cpp" />
@@ -133,6 +134,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Custom\Custom.h" />
+    <ClInclude Include="src\Custom\KeyFocus.h" />
     <ClInclude Include="src\Custom\TrayMode.h" />
     <ClInclude Include="src\Dev\Dev.h" />
     <ClInclude Include="src\Dev\WinMode.h" />

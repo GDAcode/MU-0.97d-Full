@@ -42,6 +42,8 @@ Any code that the original client does not have (such as modern QoL features or 
   - `CUSTOM_TEX_RANGE`: Moves item textures past the original table limit (mirroring the behavior of SpiderMu's `Tex.dll`). This is essential for the provided SpiderMu Data; without it, newer wings, books, and potions render incorrectly using skill or terrain textures.
   - `CUSTOM_FIX_MINIMIZED_LOADING_WORLD`, `CUSTOM_FIX_MINIMIZED_KILL_GL`, `CUSTOM_FIX_INACTIVE_WINDOW_GRAB`: Minimizing in window mode. The original closes itself when minimized or inactive; window mode keeps it open, which left a black or frozen screen on return and made the window come back by itself the first two times it was minimized.
   - `CUSTOM_TRAY_MODE`: `F12` hides the game window to the system tray; a left click on the tray icon brings it back (`src/Custom/TrayMode.cpp`).
+  - `CUSTOM_BACKGROUND_RUN`: The game keeps running while the window is inactive, minimized or in the tray (the original only runs the frame with the window active), so a character left leveling does not freeze.
+  - `CUSTOM_KEY_FOCUS`: Game keys are only read with the game window in the foreground (`src/Custom/KeyFocus.cpp`). The original reads the physical keyboard with or without focus; required by `CUSTOM_BACKGROUND_RUN`.
 
 ### Binary Patches
 

@@ -63,3 +63,26 @@
 //   - needs CUSTOM_FIX_INACTIVE_WINDOW_GRAB: without it the inactive branch of the WinMain loop pulls the
 //     hidden window back.
 #define CUSTOM_TRAY_MODE
+
+// The game keeps running in the background. Brought from SpdMu97x (SPD_BACKGROUND_RUN).
+//   - WinMain loop (the `if (g_bWndActive) SceneDispatch` after the idle counters, JE at 0x00420FCA over the
+//     CALL at 0x00420FD2): the original only runs the frame - movement, attacks, skills, monsters and
+//     drawing - with the window active, so a character left leveling froze as soon as the player switched
+//     to another program, minimized or sent the game to the tray. Here SceneDispatch also runs while
+//     inactive; the rest of the inactive branch is unchanged.
+//   - input stays blocked: WndProcWz ignores mouse and keyboard messages while inactive, and the keys read
+//     with GetAsyncKeyState come back "up" out of focus (CUSTOM_KEY_FOCUS, which this switch requires).
+//   - needs CUSTOM_FIX_MINIMIZED_KILL_GL: with the frame running minimized, the original's idle-mouse test
+//     at the end of SceneDispatch would destroy the OpenGL context.
+#define CUSTOM_BACKGROUND_RUN
+
+// Keyboard only with the game in the foreground - src/Custom/KeyFocus.cpp. What SpiderMu's Version.dll does
+// by swapping the IAT slot 0x0054D368 (user32!GetAsyncKeyState); brought from SpdMu97x (SPD_KEY_FOCUS).
+//   - the game keys do not arrive by message: the client reads the PHYSICAL keyboard with GetAsyncKeyState,
+//     with or without focus. With the frame running in the background (CUSTOM_BACKGROUND_RUN) it would obey
+//     what the player types in another program.
+//   - every GetAsyncKeyState of the ported functions goes through KeyFocusGetAsyncKeyState, which returns 0
+//     ("key released") if the game window is not the foreground one or is minimized. As the DLL swaps one
+//     slot for all callers, here it is one macro for all callers (KeyFocus.h, included by stdafx.h), instead
+//     of an #ifdef at each of the 54 calls.
+#define CUSTOM_KEY_FOCUS
