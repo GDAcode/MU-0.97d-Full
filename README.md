@@ -10,8 +10,6 @@ Everything needed to study and run MU Online 0.97d, in the same shape as the Kay
 | `MuServer/` | the server, ready to run, and the SQL Server scripts (`MuServer/Database`) |
 | `original/main.exe` | the original 0.97d binary the client source was rewritten from (MD5 `3b2c02ee4fae87d6a1840422cf97eb3d`) |
 
-> ⚠ **Private repository.** The client data, the original `main.exe` and the server code come from
-> Webzen and third parties. Do not make this repository public or redistribute it.
 
 ## Quick start
 
