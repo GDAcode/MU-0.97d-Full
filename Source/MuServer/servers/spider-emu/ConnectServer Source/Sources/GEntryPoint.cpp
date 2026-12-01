@@ -1,0 +1,126 @@
+#include "GInclude.h"
+#include "Resource.h"
+#include "Main.h"
+#include "TServerManager.h"
+#include "TServersConfig.h"
+
+#include "UDPServerManager.h"
+
+//-------------------------------------------------------------------------------------------------------------------------------------------
+// # Made by Leo123[BoR]
+//-------------------------------------------------------------------------------------------------------------------------------------------
+
+MAIN_WORKER_THREAD;
+//-------------------------------------------------------------------------------------------------------------------------------------------
+
+void InitLog()
+{
+	g_Log.SetHandle(gHwnd);
+	g_Log.SetFolderPath("Log_CS");
+
+	if (g_xmlConfig.Load() == true && g_xmlConfig.EnterNode("ConnectServer") == true)
+	{
+		bool bWriteLog = g_xmlConfig.GetBool("WriteLog");
+		g_Log.SetWriteLogStatus(bWriteLog);
+		g_xmlConfig.UnLoad();
+	}
+	else
+	{
+		g_Log.SetWriteLogStatus(false);
+	}
+
+	g_Log.Run();
+	g_Log.SetStatusText(g_Colors.White(), g_Colors.Red(), "%s STATE_NONE", MAIN_PROJECT_NAME);
+	g_Log.LogAdd(g_Colors.DarkGoldenrod(), "%s Version[%s] Build[%s]", MAIN_PROJECT_NAME, MAIN_PROJECT_VERSION, MAIN_PROJECT_DATE);
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------
+
+
+bool InitIOCP()
+{
+	bool bReturn = false;
+	// ----
+	// g_ServerManager.setIsOneConPerIP(true);
+	g_ServerManager.setIsOneConPerIP(false);
+	// ----
+	g_Log.LogAdd(g_Colors.Black(),"[GEnteryPoint][InitIOCP] :: Trying to Initialize IOCP System");
+	// ----
+	if(g_xmlConfig.EnterNode("ConnectServer") == true)
+	{
+		g_ServerManager.m_nIdleTime = g_xmlConfig.GetInt("IdleTime");
+		g_ServerManager.setPort(g_xmlConfig.GetInt("Port"));
+		if(g_ServerManager.Initialize(g_xmlConfig.GetInt("ThreadsCount")) == true)
+		{
+			g_Log.LogAdd(g_Colors.Black(), "[GEntryPoint][InitIOCP] :: Initialized IOCP System.");
+			// ----
+			bReturn = true;
+		}
+	}
+	else
+	{
+		g_Log.LogAdd(g_Colors.Red(), "[GEntryPoint][InitIOCP] :: (error) EnterNode('ConnectServer')");
+	}
+	// ----
+	g_xmlConfig.UnLoad();
+	// ----
+	return bReturn;
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------
+bool InitUDP()
+{
+	bool bReturn = false;
+
+	if (g_xmlConfig.Load() == true){
+		if (g_xmlConfig.EnterNode("ConnectServer") == true)
+		{
+			g_UDPServerManager.setPort(g_xmlConfig.GetInt("UDPPort"));
+			if (g_UDPServerManager.startServer() == true)
+			{
+				bReturn = true;
+			}
+		}
+		else
+		{
+			g_Log.LogAdd(g_Colors.Red(), "[GEntryPoint][InitUDP] :: (error) EnterNode('ConnectServer')");
+		}
+
+		g_xmlConfig.UnLoad();
+	}
+
+	return bReturn;
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------
+APP_MAIN(APP_ARGS)
+{
+	DWORD	dwTickCount  = GetTickCount();
+	bool	bTemp		 = false;
+	char	szTemp[1024] = {0};
+	// ----
+	memset(szTemp, 0, sizeof(szTemp));
+	// ----
+	g_Main.SetIcon(IDI_ICON1);
+	g_Main.Initialize(APP_ARGS_PUSH);
+	// ---
+	InitLog();
+	// ----
+	MAIN_SETUP_WORKER;
+	// ----
+	if(g_xmlConfig.Load() == true)
+	{
+		if (InitIOCP() == true && InitUDP() == true)
+		{
+			g_Log.SetStatusText(g_Colors.White(), g_Colors.SkyBlue(), "%s STATE_WAIT", MAIN_PROJECT_NAME);
+			// ----
+			g_ServersConfig.Read();
+			// ----
+			g_Log.LogAdd(g_Colors.LightBlue(), "%s Loaded in %d msec", MAIN_PROJECT_NAME, (GetTickCount() - dwTickCount));
+		}
+	}
+	while(g_Main.m_bWindowStop == false)
+	{
+		g_Main.MsgWorker();
+	}
+	// ----
+	return SUCCESS;
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------

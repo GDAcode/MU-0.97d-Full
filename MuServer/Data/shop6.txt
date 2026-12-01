@@ -1,0 +1,31 @@
+// 겨울 술집 상인
+// type index level dur
+
+//shop6 - [Deivas] Bar
+
+14 9 0 1 0 0 0 //Alcohol
+13 0 0 255 0 0 0 //Guardian Angel
+13 1 0 255 0 0 0 //Satan
+
+7 9 0 1 0 0 3 //Iron helm
+8 9 0 1 0 0 3 //Iron armor
+9 9 0 1 0 0 3 //Iron pants
+10 9 0 1 0 0 3 //Iron gloves
+11 9 0 1 0 0 3 //Iron boots
+
+7 12 0 1 0 0 3 //Wind helm
+8 12 0 1 0 0 3 //Wind armor
+9 12 0 1 0 0 3 //Wind pants
+10 12 0 1 0 0 3 //Wind gloves
+11 12 0 1 0 0 3 //Wind boots
+
+
+8 7 0 1 0 0 3 //Sphinx armor
+9 7 0 1 0 0 3 //Sphinx pants
+10 7 0 1 0 0 3 //Sphinx gloves
+11 7 0 1 0 0 3 //Sphinx boots
+
+4 4 2 1 1 0 0 //Tigerbow
+5 5 3 1 0 0 0 //Legendary Staff
+6 6 2 1 0 0 1 //Boneshield
+end

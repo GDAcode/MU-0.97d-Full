@@ -1,0 +1,8 @@
+obj/
+.vs/
+*.user
+*.pdb
+*.ilk
+*.log
+Client/Temp/
+Source/MuServer/build/

@@ -1,0 +1,4 @@
+[GameServerInfo]
+ServerName       = GS-0.96.40
+ServerCode       = 0
+ConnectMemberLoad	 = 0;

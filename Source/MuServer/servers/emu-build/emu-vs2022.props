@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Imported before Microsoft.Cpp.targets (ForceImportBeforeCppTargets) to build the EMU with
+     VS2022 without editing its .vcxproj files. Output goes to Source/build/emu. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <EmuRaiz>$(MSBuildThisFileDirectory)..\spider-emu\</EmuRaiz>
+    <EmuSaida>$(MSBuildThisFileDirectory)..\..\build\emu\</EmuSaida>
+    <!-- The package's include/libs.h asks for the libs by fixed path ("../EMU/Release/App.lib",
+         relative to each project's folder). The output repeats that form (EMU\Release) and the EMU folder
+         goes into the linker search path, which resolves "../EMU/..." from it. -->
+    <OutDir>$(EmuSaida)EMU\$(Configuration)\</OutDir>
+    <IntDir>$(EmuSaida)obj\$(Configuration)\$(MSBuildProjectName)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(EmuRaiz)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <ResourceCompile>
+      <!-- afxres.h (MFC) replaced by shim/afxres.h, which only includes the SDK winres.h. -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(EmuSaida)EMU\;$(EmuRaiz)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <Lib>
+      <AdditionalLibraryDirectories>$(EmuRaiz)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Lib>
+  </ItemDefinitionGroup>
+  <!-- libs.h asks for libxml2.lib in EMU/Debug in both configurations; the package ships it in lib/. -->
+  <Target Name="EmuCopiaLibxml" BeforeTargets="Link">
+    <Copy SourceFiles="$(EmuRaiz)lib\libxml2.lib" DestinationFolder="$(EmuSaida)EMU\Debug" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

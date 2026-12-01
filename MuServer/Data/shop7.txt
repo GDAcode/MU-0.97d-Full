@@ -1,0 +1,40 @@
+// 겨울마법상인의 물품.. ^^
+// type index level dur
+//물약
+
+//shop7 - [Devias] Wizard Shop
+14 1 0 9 0 0 0 //Small Healing Tonic
+14 1 0 18 0 0 0 //Small Healing Tonic
+14 2 0 9 0 0 0 //Medium Healing Tonic
+14 2 0 18 0 0 0 //Medium Healing Tonic
+14 3 0 9 0 0 0 //Large Healing Tonic
+14 3 0 18 0 0 0 //Large Healing Tonic
+14 4 0 9 0 0 0 //Small Mana Tonic
+14 4 0 18 0 0 0 //Small Mana Tonic
+14 5 0 9 0 0 0 //Medium Mana Tonic
+14 5 0 18 0 0 0 //Medium Mana Tonic
+14 6 0 9 0 0 0 //Large Mana Tonic
+14 6 0 18 0 0 0 //Large Mana Tonic
+14 8 0 9 0 0 0 //Antidote Tonic
+14 9 0 1 0 0 0 //Alcohol
+13 0 0 255 0 0 0 //Guardian Angel
+13 1 0 255 0 0 0 //Satan
+14 10 0 1 0 0 0 //Town Teleport Scroll
+12 11 1 0 0 0 0 //Summon Golem
+12 11 2 0 0 0 0 //Summon Assassin
+12 11 3 0 0 0 0 //Summon Yeti
+12 11 4 0 0 0 0 //Summon DarkKnight
+12 11 5 0 0 0 0 //Summon Bali
+15 0 0 1 0 0 0 //Poison
+15 4 0 1 0 0 0 //Flame
+15 5 0 1 0 0 0 //Teleport
+
+4 7 0 255 0 0 0 //Arrows
+4 15 0 255 0 0 0 //Bolts
+4 7 1 255 0 0 1 //Arrows
+4 15 1 255 0 0 1 //Bolts
+4 7 2 255 0 0 1 //Arrows
+4 15 2 255 0 0 1 //Bolts
+
+5 3 3 1 0 0 1 //Thunderstaff
+end

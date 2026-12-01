@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7D0A97D0-5C1E-4B2A-9F3D-0097D0000001}</ProjectGuid>
+    <RootNamespace>Main97d</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <!--
+    The project builds the EXECUTABLE Client\main.exe (Application, Windows subsystem) since
+    WinMain was ported. Globals whose layout is not fully checked are defined in
+    src\globals.cpp.
+  -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &gt;= '18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &lt; '18.0'">v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &gt;= '18.0'">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' &lt; '18.0'">v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\..\..\Client\</OutDir>
+    <IntDir>$(ProjectDir)..\..\..\obj\Main\$(Configuration)\</IntDir>
+    <TargetName>main</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)..\..\Dependencies\libjpeg\jpeg-6b;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <EnableEnhancedInstructionSet>NoExtensions</EnableEnhancedInstructionSet>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>opengl32.lib;glu32.lib;winmm.lib;ws2_32.lib;imm32.lib;dsound.lib;dxguid.lib;version.lib;strmiids.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\stdafx.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="src\globals.cpp" />
+    <ClCompile Include="src\Quest\CSQuest.cpp" />
+    <ClCompile Include="src\Local.cpp" />
+    <ClCompile Include="src\Net\SimpleModulus.cpp" />
+    <ClCompile Include="src\Net\wsctlc.cpp" />
+    <ClCompile Include="src\WSclient.cpp" />
+    <ClCompile Include="src\Winmain.cpp" />
+    <ClCompile Include="src\UIControls.cpp" />
+    <ClCompile Include="src\ShadowVolume.cpp" />
+    <ClCompile Include="src\SideHair.cpp" />
+    <ClCompile Include="src\SMD.cpp" />
+    <ClCompile Include="src\SMD2BMD.cpp" />
+    <ClCompile Include="src\TextureScript.cpp" />
+    <ClCompile Include="src\PhysicsManager.cpp" />
+    <ClCompile Include="src\ZzzLodTerrain.cpp" />
+    <ClCompile Include="src\ZzzMathLib.cpp" />
+    <ClCompile Include="src\ZzzInfomation.cpp" />
+    <ClCompile Include="src\ZzzAI.cpp" />
+    <ClCompile Include="src\ZzzBMD.cpp" />
+    <ClCompile Include="src\ZzzCharacter.cpp" />
+    <ClCompile Include="src\ZzzObject.cpp" />
+    <ClCompile Include="src\GOBoid.cpp" />
+    <ClCompile Include="src\ZzzEffect.cpp" />
+    <ClCompile Include="src\ZzzEffectBlurSpark.cpp" />
+    <ClCompile Include="src\ZzzEffectFireLeave.cpp" />
+    <ClCompile Include="src\ZzzEffectJoint.cpp" />
+    <ClCompile Include="src\ZzzEffectMagicSkill.cpp" />
+    <ClCompile Include="src\ZzzEffectParticle.cpp" />
+    <ClCompile Include="src\ZzzEffectPoint.cpp" />
+    <ClCompile Include="src\ZzzEffectPointer.cpp" />
+    <ClCompile Include="src\ZzzEffectSprite.cpp" />
+    <ClCompile Include="src\ZzzInterface.cpp" />
+    <ClCompile Include="src\ZzzInventory.cpp" />
+    <ClCompile Include="src\ZzzOpenData.cpp" />
+    <ClCompile Include="src\ZzzOpenglUtil.cpp" />
+    <ClCompile Include="src\ZzzScene.cpp" />
+    <ClCompile Include="src\ZzzTexture.cpp" />
+    <ClCompile Include="src\StubSpider.cpp" />
+    <ClCompile Include="src\Dev\WinMode.cpp" />
+    <ClCompile Include="src\Dev\Launcher.cpp" />
+    <ClCompile Include="src\Dev\OracleTrace.cpp" />
+    <ClCompile Include="src\Sound\DSPlaySound.cpp" />
+    <ClCompile Include="src\Sound\DSwaveIO.cpp" />
+    <ClCompile Include="src\Utilities\Log\ErrorReport.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Custom\Custom.h" />
+    <ClInclude Include="src\Dev\Dev.h" />
+    <ClInclude Include="src\Dev\WinMode.h" />
+    <ClInclude Include="src\Dev\Launcher.h" />
+    <ClInclude Include="src\Dev\OracleTrace.h" />
+    <ClInclude Include="src\stdafx.h" />
+    <ClInclude Include="src\_define.h" />
+    <ClInclude Include="src\_enum.h" />
+    <ClInclude Include="src\structs.h" />
+    <ClInclude Include="src\globals.h" />
+    <ClInclude Include="src\MapFileDecrypt.h" />
+    <ClInclude Include="src\functions.h" />
+    <ClInclude Include="src\Singleton.h" />
+    <ClInclude Include="src\Quest\CSQuest.h" />
+    <ClInclude Include="src\ZzzMathLib.h" />
+    <ClInclude Include="src\Local.h" />
+    <ClInclude Include="src\PhysicsManager.h" />
+    <ClInclude Include="src\BaseCls.h" />
+    <ClInclude Include="src\ZzzBMD.h" />
+    <ClInclude Include="src\Sound\DSPlaySound.h" />
+    <ClInclude Include="src\Sound\DSwaveIO.h" />
+    <ClInclude Include="src\Utilities\Log\ErrorReport.h" />
+    <ClInclude Include="src\Winmain.h" />
+    <ClInclude Include="src\UIControls.h" />
+    <ClInclude Include="src\ShadowVolume.h" />
+    <ClInclude Include="src\SideHair.h" />
+    <ClInclude Include="src\ReadScript.h" />
+    <ClInclude Include="src\ZzzInfomation.h" />
+    <ClInclude Include="src\SMD.h" />
+    <ClInclude Include="src\TextureScript.h" />
+    <ClInclude Include="src\Net\wsctlc.h" />
+    <ClInclude Include="src\Net\SimpleModulus.h" />
+    <ClInclude Include="src\Net\StreamPacketEngine.h" />
+    <ClInclude Include="src\Net\wsclientinline.h" />
+  </ItemGroup>
+  <!-- Resources copied from the original main.exe: icon 101 and version 0.97.2.0 (src\main97d.rc). -->
+  <ItemGroup>
+    <ResourceCompile Include="src\main97d.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="src\main.ico" />
+  </ItemGroup>
+  <!-- libjpeg 6b (Source\Dependencies\libjpeg): jpeg.lib is linked through the project reference. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Dependencies\libjpeg\libjpeg.vcxproj">
+      <Project>{7D0A97D0-5C1E-4B2A-9F3D-0097D0000002}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -1,0 +1,22 @@
+// 꼬마 상인의 물품.. ^^
+// type index level dur
+//물약
+
+//shop5 - [Lorencia] Potion Girl
+
+
+14 1 0 9 0 0 0 //Small Healing Tonic
+14 1 0 18 0 0 0 //Small Healing Tonic
+14 2 0 9 0 0 0 //Medium Healing Tonic
+14 2 0 18 0 0 0 //Medium Healing Tonic
+14 3 0 9 0 0 0 //Large Healing Tonic
+14 3 0 18 0 0 0 //Large Healing Tonic
+14 4 0 9 0 0 0 //Small Mana Tonic
+14 4 0 18 0 0 0 //Small Mana Tonic
+14 5 0 9 0 0 0 //Medium Mana Tonic
+14 5 0 18 0 0 0 //Medium Mana Tonic
+14 6 0 9 0 0 0 //Large Mana Tonic
+14 6 0 18 0 0 0 //Large Mana Tonic
+14 8 0 9 0 0 0 //Antidote Tonic
+
+end

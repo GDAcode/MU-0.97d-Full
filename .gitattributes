@@ -1,0 +1,34 @@
+* text=auto
+
+*.cpp      text eol=crlf
+*.h        text eol=crlf
+*.rc       text eol=crlf
+*.sln      text eol=crlf
+*.vcxproj  text eol=crlf
+*.md       text
+*.tsv      text eol=lf
+
+# Binaries: stored byte for byte
+*.exe  binary
+*.dll  binary
+*.lib  binary
+*.ico  binary
+*.bmd  binary
+*.ozj  binary
+*.ozt  binary
+*.ozb  binary
+*.att  binary
+*.map  binary
+*.obj  binary
+*.smd  binary
+*.dat  binary
+*.jpg  binary
+*.tga  binary
+*.bmp  binary
+*.wav  binary
+*.mp3  binary
+
+# Game files: byte for byte, no line-ending conversion
+Client/** -text
+original/** -text
+MuServer/** -text

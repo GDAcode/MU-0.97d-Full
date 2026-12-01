@@ -1,0 +1,304 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Character">
+      <UniqueIdentifier>{f4a5e5e8-a8c7-560b-8343-ea46eab7c471}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Core">
+      <UniqueIdentifier>{4fd69b20-e6c8-5057-a9d8-02963980cb1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Custom">
+      <UniqueIdentifier>{6c2e6f1a-97d0-4c55-b1a7-3c0f5d2e9a01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Data">
+      <UniqueIdentifier>{de0bc706-8a93-55ff-a85e-7dfe9201d7a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Dev">
+      <UniqueIdentifier>{f63b5e53-60cd-5f46-9692-1e6b222c790c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Distribution Stub">
+      <UniqueIdentifier>{588f0bd5-7a94-5d86-a87b-3595aaed6cec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Effect">
+      <UniqueIdentifier>{d8d2185d-876e-5e5d-a49c-4106413a61d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Interface">
+      <UniqueIdentifier>{2e1b0505-22ff-5adc-b9cf-24dd2e860fa5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Math">
+      <UniqueIdentifier>{e40030a5-6280-5aae-89e5-667dd447b851}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Network">
+      <UniqueIdentifier>{a2b44c7a-5040-5b52-ba31-2942a04194ea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Quest">
+      <UniqueIdentifier>{4e2662ba-6783-52b1-bf2b-48911942e720}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render">
+      <UniqueIdentifier>{7d55563f-e76d-5232-b1cc-6170947f62b8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{3a59146d-ac4e-5a3c-ad21-f820a322a6d8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene">
+      <UniqueIdentifier>{91c25b8a-bd71-5891-a688-ac1fc5809ac1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sound">
+      <UniqueIdentifier>{782448ce-a01e-5078-8fc5-ae722a280d11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Utilities">
+      <UniqueIdentifier>{7618a88e-cedc-506f-bc9a-4e11a5e045fb}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Dev\Launcher.cpp">
+      <Filter>Dev</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Dev\OracleTrace.cpp">
+      <Filter>Dev</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Dev\WinMode.cpp">
+      <Filter>Dev</Filter>
+    </ClCompile>
+    <ClCompile Include="src\globals.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\GOBoid.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Local.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Net\SimpleModulus.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Net\wsctlc.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PhysicsManager.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Quest\CSQuest.cpp">
+      <Filter>Quest</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ShadowVolume.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SideHair.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SMD.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SMD2BMD.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Sound\DSPlaySound.cpp">
+      <Filter>Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Sound\DSwaveIO.cpp">
+      <Filter>Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="src\stdafx.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\StubSpider.cpp">
+      <Filter>Distribution Stub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\TextureScript.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\UIControls.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Utilities\Log\ErrorReport.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Winmain.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\WSclient.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzAI.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzBMD.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzCharacter.cpp">
+      <Filter>Character</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffect.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectBlurSpark.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectFireLeave.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectJoint.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectMagicSkill.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectParticle.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectPoint.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectPointer.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzEffectSprite.cpp">
+      <Filter>Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzInfomation.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzInterface.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzInventory.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzLodTerrain.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzMathLib.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzObject.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzOpenData.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzOpenglUtil.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ZzzTexture.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\_define.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\_enum.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BaseCls.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Custom\Custom.h">
+      <Filter>Custom</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Dev\Dev.h">
+      <Filter>Dev</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Dev\Launcher.h">
+      <Filter>Dev</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Dev\OracleTrace.h">
+      <Filter>Dev</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Dev\WinMode.h">
+      <Filter>Dev</Filter>
+    </ClInclude>
+    <ClInclude Include="src\functions.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\globals.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Local.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="src\MapFileDecrypt.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Net\SimpleModulus.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Net\StreamPacketEngine.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Net\wsclientinline.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Net\wsctlc.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PhysicsManager.h">
+      <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Quest\CSQuest.h">
+      <Filter>Quest</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ReadScript.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ShadowVolume.h">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SideHair.h">
+      <Filter>Character</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Singleton.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SMD.h">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Sound\DSPlaySound.h">
+      <Filter>Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Sound\DSwaveIO.h">
+      <Filter>Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="src\stdafx.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\structs.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\TextureScript.h">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="src\UIControls.h">
+      <Filter>Interface</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Utilities\Log\ErrorReport.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Winmain.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ZzzBMD.h">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ZzzInfomation.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ZzzMathLib.h">
+      <Filter>Math</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="src\main97d.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="src\main.ico">
+      <Filter>Resource Files</Filter>
+    </Image>
+  </ItemGroup>
+</Project>

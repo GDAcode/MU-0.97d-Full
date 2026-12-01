@@ -1,0 +1,16 @@
+{
+  "solution": {
+    "path": "EMU_VS2015.sln",
+    "projects": [
+      "..\\Libs\\App\\App.vcxproj",
+      "..\\Libs\\IOCP\\IOCP.vcxproj",
+      "..\\Libs\\Log\\Log.vcxproj",
+      "..\\Libs\\WzaTool\\WzaTool.vcxproj",
+      "..\\Libs\\MyTools\\MyTools.vcxproj",
+      "..\\Libs\\Database\\Database.vcxproj",
+      "..\\DataServer Source\\v-JoinServer.vcxproj",
+      "..\\JoinServer Source\\JoinServer.vcxproj",
+      "..\\ConnectServer Source\\ConnectServer.vcxproj"
+    ]
+  }
+}

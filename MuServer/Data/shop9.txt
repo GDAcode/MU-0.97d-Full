@@ -1,0 +1,43 @@
+// 요정상인의 물품.. ^^
+// type index level dur
+
+
+//1월 13일자 수정
+//활, 석궁
+//shop9 - [Noria] Weapon Shop
+
+4 0 2 1 1 0 0 //Shortbow
+4 1 4 1 1 0 1 //Bow
+4 2 5 1 1 0 2 //Fairybow
+
+7 10 0 1 0 0 0 //Vine helm
+8 10 0 1 0 0 0 //Vine armor
+9 10 0 1 0 0 0 //Vine pants
+10 10 0 1 0 0 0 //Vine gloves
+11 10 0 1 0 0 0 //Vine boots
+
+7 10 4 1 0 0 1 //Vine helm
+8 10 4 1 0 0 1 //Vine armor
+9 10 4 1 0 0 1 //Vine pants
+10 10 4 1 0 0 1 //Vine gloves
+11 10 4 1 0 0 1 //Vine boots
+
+7 11 5 1 0 0 2 //Silk helm
+8 11 5 1 0 0 2 //Silk armor
+9 11 5 1 0 0 2 //Silk pants
+10 11 5 1 0 0 2 //Silk gloves
+11 11 5 1 0 0 2 //Silk boots
+
+6 3 4 1 0 0 1 //Fairyshield
+0 0 5 1 0 0 2 //Kris
+1 4 3 1 0 0 2 //Fairyaxe
+
+4 7 0 255 0 0 0 //Arrows
+4 15 0 255 0 0 0 //Bolts
+4 7 1 255 0 0 1 //Arrows
+4 15 1 255 0 0 1 //Bolts
+4 7 2 255 0 0 1 //Arrows
+4 15 2 255 0 0 1 //Bolts
+end
+
+

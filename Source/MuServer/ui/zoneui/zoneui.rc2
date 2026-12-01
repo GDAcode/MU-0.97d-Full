@@ -1,0 +1,12 @@
+// zoneui.rc2: embedded zoneui fonts (OFL; origin in README.md). Include at the end of the exe's .rc,
+// with the zoneui directory in the resource compiler's include path:   #include "zoneui.rc2"
+// zoneui registers the fonts in memory (AddFontMemResourceEx): nothing is installed in Windows.
+// ASCII-only file: works in an .rc compiled with any code page (e.g.: /c949, /c1252).
+#include "zoneui_res.h"
+
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+ZUI_IDR_FONT_POPPINS_SEMIBOLD	RCDATA	"fonts\\poppins\\Poppins-SemiBold.ttf"
+ZUI_IDR_FONT_PLEX_REGULAR		RCDATA	"fonts\\ibmplexsans\\IBMPlexSans-Regular.ttf"
+ZUI_IDR_FONT_PLEX_SEMIBOLD		RCDATA	"fonts\\ibmplexsans\\IBMPlexSans-SemiBold.ttf"
+ZUI_IDR_FONT_JBMONO_REGULAR		RCDATA	"fonts\\jetbrainsmono\\JetBrainsMono-Regular.ttf"

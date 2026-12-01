@@ -1,0 +1,193 @@
+﻿// Gate.cpp: implementation of the CGate class.
+//
+//////////////////////////////////////////////////////////////////////
+
+#include "stdafx.h"
+#include "..\\Include\\public.h"
+#include "..\\Include\\Readscript.h"
+#include "Gate.h"
+#include "MapClass.h"
+#include "User.h"
+
+//////////////////////////////////////////////////////////////////////
+// Construction/Destruction
+//////////////////////////////////////////////////////////////////////
+/*
+// gate number , flag, mapnumber, x, y, x2, y2, target gate, Dir, Level
+// flag : 1 : 들어갈수만 있는곳, 2 : 나갈수만 있는곳, 3 : 들어가고 나가고 모두 가능
+// target gate : 이동하려는 gate number
+// Level : 레벨 제한, 0이면 레벨제한이 없는거다. 20이면 20 이상만 이동할수 있다.
+
+1  1 0 121 232 123 233 2   0   0 
+2  2 1 107 247 110 247 0   1   0	//로렌시아 -> 던젼1층
+*/
+
+extern MapClass		MapC[];
+
+CGate	gGateC;
+
+CGate::CGate()
+{
+	
+}
+
+CGate::~CGate()
+{
+
+}
+
+void CGate::Init()
+{
+	for( int n=0; n<MAX_GATE; n++)
+	{
+		m_This[n] = -1;
+		m_Level[n] = 0;
+	}
+}
+
+void CGate::Load(char *filename)
+{
+	Init();
+
+	if((SMDFile=fopen(filename,"r")) == NULL)	
+	{
+		LogAdd("[%s] gate information load error", filename);
+		return ;
+	}
+	SMDToken Token;
+
+	int number;
+
+	while( true )
+	{
+		Token = (*GetToken)();
+		if(Token == END) break;
+		if(Token == NUMBER)
+		{
+			number = (int)TokenNumber;
+			m_This[number] = number;
+			Token = (*GetToken)(); m_Flag[number]		= (int)TokenNumber;
+			Token = (*GetToken)(); m_MapNumber[number]	= (int)TokenNumber;
+			Token = (*GetToken)(); m_Sx[number]			= (int)TokenNumber;
+			Token = (*GetToken)(); m_Sy[number]			= (int)TokenNumber;
+			Token = (*GetToken)(); m_Ex[number]			= (int)TokenNumber;
+			Token = (*GetToken)(); m_Ey[number]			= (int)TokenNumber;
+			Token = (*GetToken)(); m_TargetGate[number] = (int)TokenNumber;
+			Token = (*GetToken)(); m_Dir[number]		= (int)TokenNumber;
+			Token = (*GetToken)(); m_Level[number]		= (int)TokenNumber;
+		}
+	}
+	fclose(SMDFile);
+	LogAdd("[%s] Gate information data load complete.", filename);
+}
+
+BOOL CGate::IsGate(int GateNumber)
+{
+	// 0.96.40 (0x00491430): text 451 carries the gate number, and the test is on the gate itself (the
+	// 0.78.02 looked at the destination gate)
+	if( GateNumber < 0 || GateNumber > MAX_GATE-1 )
+	{
+		LogAdd(lMsg.Get(451), GateNumber, __FILE__, __LINE__);
+		return FALSE;
+	}
+
+	if( m_This[GateNumber] == (BYTE)-1 ) {
+		LogAdd(lMsg.Get(452),__FILE__, __LINE__);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+int CGate::GetGate(int mgt, short &x, short &y, BYTE & MapNumber, BYTE & dir, short & Level)
+{
+	if( IsGate(mgt) == FALSE ) return -1;
+
+	int gt = m_TargetGate[mgt];
+
+	if( gt == 0 ) gt = mgt;
+	int tx, ty;
+	int loopcount=10;
+	BYTE attr;
+
+	while( loopcount-- )
+	{
+		if( (m_Ex[gt]-m_Sx[gt]) > 0 )
+		{
+			tx = m_Sx[gt]+(rand()%((m_Ex[gt]-m_Sx[gt])));
+		}
+		else tx = m_Sx[gt];
+
+		if( (m_Ey[gt]-m_Sy[gt]) > 0 )
+		{
+			ty = m_Sy[gt]+(rand()%((m_Ey[gt]-m_Sy[gt])));
+		}
+		else ty = m_Sy[gt];
+
+		attr = MapC[MapNumber].GetAttr(tx, ty);
+		if( ((attr&0x04) != 0x04) && 
+			((attr&0x02) != 0x02) &&
+			((attr&0x08) != 0x08)) 
+		{			
+			break;
+		}
+	}
+	x			= tx;
+	y			= ty;
+	MapNumber	= m_MapNumber[gt];
+	dir			= m_Dir[gt];
+	Level		= m_Level[gt];
+	return gt;
+}
+
+// 게이트의 레벨을 얻는다
+int CGate::GetLevel(int GateNumber)
+{
+	if( GateNumber < 0 || GateNumber > MAX_GATE-1 ) 
+	{
+		LogAdd(lMsg.Get(451),__FILE__, __LINE__);
+		return -1;
+	}
+		
+	return m_Level[GateNumber];
+}
+
+// 0.96.40 (0x004917F0): can the player use the gate? Needs the level (2/3 for the Magic
+// Gladiator), to be on the gate's map and within 5 tiles of its area. The caller is CGTeleportRecv,
+// before gObjMoveGate. Name from S5.4, which only checks the level.
+BOOL CGate::CheckGateLevel(int aIndex, int GateNumber)
+{
+	LPOBJECTSTRUCT lpObj;
+	lpObj = (LPOBJECTSTRUCT)&gObj[aIndex];
+
+	if( IsGate(GateNumber) == FALSE )
+	{
+		return FALSE;
+	}
+
+	int level = m_Level[GateNumber];
+
+	if( lpObj->Class == CLASS_MAGUMSA )
+	{
+		if( level != 0 )
+		{
+			level = ((level/3)*2);
+		}
+	}
+
+	if( lpObj->Level < level )
+	{
+		return FALSE;
+	}
+
+	if( lpObj->MapNumber != m_MapNumber[GateNumber] )
+	{
+		return FALSE;
+	}
+
+	if( lpObj->X < m_Sx[GateNumber]-5 || lpObj->X > m_Ex[GateNumber]+5 ||
+		lpObj->Y < m_Sy[GateNumber]-5 || lpObj->Y > m_Ey[GateNumber]+5 )
+	{
+		return FALSE;
+	}
+	return TRUE;
+}

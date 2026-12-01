@@ -1,0 +1,10 @@
+// exemplo.rc: resources of the example. ASCII only. The zoneui directory (..) is in the rc include path:
+// that is how rc finds zoneui.rc2, the fonts and the res folder.
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP			ICON	"res\\zoneemu.ico"
+IDR_SIMBOLO		RCDATA	"res\\simbolo_PRINCIPAL.png"
+
+// The zoneui embedded fonts (RCDATA). Always at the end of the .rc.
+#include "zoneui.rc2"

@@ -1,0 +1,36 @@
+// 겨울무기상인의 물품.. ^^
+// type index level dur
+
+//shop8 - [Devias] Weapon Shop
+7 8 3 1 0 0 1 //Brass helm
+8 8 3 1 0 0 1 //Brass armor
+9 8 3 1 0 0 1 //Brass pants
+10 8 3 1 0 0 1 //Brass gloves
+11 8 3 1 0 0 1 //Brass boots
+
+0 8 3 1 1 0 1 //Serpentsword
+0 5 3 1 1 0 1 //Blade
+0 9 5 1 1 0 2 //Salamandersword
+1 5 5 1 1 0 2 //Battleaxe
+1 6 5 1 1 0 2 //Nikkeaaxe
+0 12 0 1 1 0 0 //Heliacal Sword*
+
+7 1 3 1 0 0 0 //Dragon Helm
+8 1 3 1 0 0 0 //Dragon Armor
+9 1 3 1 0 0 0 //Dragon Pants
+10 1 3 1 0 0 0 //Dragon Gloves
+11 1 3 1 0 0 0 //Dragon Boots
+
+7 3 3 1 0 0 0 //Legendary helm
+8 3 3 1 0 0 0 //Legendary armor
+9 3 3 1 0 0 0 //Legendary pants
+10 3 3 1 0 0 0 //Legendary gloves
+11 3 3 1 0 0 0 //Legendary boots
+
+7 14 3 1 0 0 0 //Guardian Helm*
+8 14 3 1 0 0 0 //Guardian Armor*
+9 14 3 1 0 0 0 //Guardian Pants*
+10 14 3 1 0 0 0 //Guardian Gloves*
+11 14 3 1 0 0 0 //Guardian Boots*
+
+end

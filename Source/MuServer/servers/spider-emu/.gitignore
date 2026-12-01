@@ -1,0 +1,63 @@
+# ===========================================================================
+# Artefatos de build dos DataSources (EMU: DataServer, JoinServer,
+# ConnectServer, ExDB, EventServer, RankingServer e as Libs).
+#
+# Escopo: esta subarvore e so ela. A raiz nao tem regra generica nenhuma,
+# de proposito - ver o comentario do .gitignore da raiz.
+#
+# NAO usar regra global por extensao:
+#   *.lib  -> DataSources/lib/ tem libxml2 e libiconv, necessarias para o build
+#   *.obj  -> o cliente usa .obj como asset; aqui nao ha .obj fora de Debug/Release
+# ===========================================================================
+
+# Cache do Visual Studio e do IntelliSense (o grosso do peso, ~1,7 GB)
+.vs/
+ipch/
+*.ipch
+*.VC.db
+*.VC.opendb
+*.ncb
+*.sdf
+*.opt
+*.suo
+*.aps
+*.plg
+*.vcxproj.user
+
+# Saida de compilacao
+[Dd]ebug/
+[Rr]elease/
+[Bb]in/
+[Oo]bj/
+*.tlog
+UpgradeLog*.htm
+UpgradeLog*.XML
+
+# Backups locais
+*.bak
+
+# Pasta de backup que o assistente de upgrade do VS cria
+EMU/Backup/
+
+# ---------------------------------------------------------------------------
+# EXCECAO: packages/ do NuGet NAO e saida de build - e dependencia.
+#
+# O payload real (libiconv.lib, libxml2.lib e as .dll redist) mora em
+#   packages/<id>/build/native/lib/<toolset>/<plataforma>/{Debug,Release}/...
+#   packages/<id>.redist/build/native/bin/<toolset>/<plataforma>/{Debug,Release}/...
+# e estava sendo apagado do repositorio pelas regras [Dd]ebug/ e [Rr]elease/
+# acima. Os .targets que o linker usa JA eram versionados e apontam para
+# esses caminhos: sem eles o EMU nao linka na maquina de quem clona.
+#
+# Restaurar pelo NuGet tambem nao salva: a pasta do pacote existe (com o
+# .nuspec), entao o VS a considera instalada e nao baixa nada.
+# ---------------------------------------------------------------------------
+# A negacao tem de valer para a subarvore INTEIRA, inclusive para as pastas
+# chamadas Debug/, Release/ e bin/: git nao desce numa pasta ja excluida,
+# entao re-incluir so os arquivos nao adiantaria.
+!EMU/packages/**
+
+# Dos pacotes, so a metade Win32 interessa: NENHUM .vcxproj de DataSources
+# tem configuracao x64 (verificado com grep na arvore toda), entao os 69 MB
+# de binarios x64 nao servem para nada aqui.
+EMU/packages/**/x64/

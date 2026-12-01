@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<Config>
+	<DataBase>
+		<Host>127.0.0.1</Host>
+		<User>gs09640</User>
+		<Pass>CHANGE_ME</Pass>
+		<DB>MuOnline_GS09640</DB>
+	</DataBase>
+	<DataServer>
+		<WriteLog>true</WriteLog>
+		<PortStart>55960</PortStart>
+		<PortCount>2</PortCount>
+		<ThreadsCount>2</ThreadsCount>
+	</DataServer>
+	<JoinServer>
+		<WriteLog>true</WriteLog>
+		<Port>44470</Port>
+		<MD5>false</MD5>
+		<ThreadsCount>2</ThreadsCount>
+	</JoinServer>
+	<ConnectServer>
+		<WriteLog>false</WriteLog>
+		<Port>44405</Port>
+		<UDPPort>55557</UDPPort>
+		<IdleTime>30</IdleTime>
+		<ServersGroup>
+			<Server Code="0" Ip="127.0.0.1" Port="55901" Show="true" />
+			<Server Code="1" Ip="127.0.0.1" Port="55903" Show="true" />
+		</ServersGroup>
+		<!--
+		<ServersGroup>
+			<Server Code="0" Ip="127.0.0.1" Port="55905" Show="false" />
+		</ServersGroup>
+		-->
+		<WelcomeMessage>
+			<Message Code="welcome" Text="Welcome to ..." Show="true"/>
+			<Message Code="online_players_per_server" Text="Server(%d): %d" Show="true"/>
+			<Message Code="total_players_online" Text="Total players online: %d" Show="true"/>
+			<Message Code="golden_welcome" Text="#StayAtHome" Show="false"/>
+		</WelcomeMessage>
+		<ThreadsCount>2</ThreadsCount>
+	</ConnectServer>
+	<ExDB>
+		<WriteLog>true</WriteLog>
+		<Port>55906</Port>
+		<ThreadsCount>2</ThreadsCount>
+	</ExDB>
+	<RankingServer>
+		<WriteLog>true</WriteLog>
+		<Port>44455</Port>
+		<ThreadsCount>1</ThreadsCount>
+	</RankingServer>
+	<EventServer>
+		<WriteLog>true</WriteLog>
+		<Port>44456</Port>
+		<ThreadsCount>1</ThreadsCount>
+	</EventServer>
+</Config>
