@@ -21,6 +21,14 @@
 #ifndef CHARSET_ASA_SPIDERMU
 #define CHARSET_ASA_SPIDERMU	1
 #endif
+// Excellent pieces in the character list (F3 00). 1 = JGPGetCharList sets in CharSet[10] the bits
+// that PreviewCharSet of main.exe 0.97d reads (0x0045B3A0; the same as gObjMakePreviewCharSet), so
+// the glow shows on the selection screen. Client counterpart (project owner's decision, 01/12/2026).
+// 0 = as GameServer.exe 0.96.40 (0x0040F6C0), which only sends the Dinorant bit. Follows the wing:
+// the CMake option GS_CHARSET_ASA_WEBZEN turns both off.
+#ifndef CHARLIST_EXCELLENT
+#define CHARLIST_EXCELLENT	CHARSET_ASA_SPIDERMU
+#endif
 #define LOCALCONNECT		0				// 사내에서만 접속 가능하게..
 #define DATANOSAVE			0				// 데이터가 저장되지 않게 한다.
 

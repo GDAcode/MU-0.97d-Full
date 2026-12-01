@@ -523,6 +523,17 @@ void JGPGetCharList(BYTE *lpRecv)
 				{
 					pCList.CharSet[10] = 1;
 				}
+#if CHARLIST_EXCELLENT
+				// Excellent pieces (define.h): the bits of gObjMakePreviewCharSet, which the binary does not
+				// send in the list. dbI[n*3+2] is byte 7 of the item, with the excellent options in 0x3F.
+				if( helmet < 0x1F && (dbI[8] &0x3F) ) pCList.CharSet[10] |= 0x80;
+				if( armor  < 0x1F && (dbI[11]&0x3F) ) pCList.CharSet[10] |= 0x40;
+				if( pants  < 0x1F && (dbI[14]&0x3F) ) pCList.CharSet[10] |= 0x20;
+				if( gloves < 0x1F && (dbI[17]&0x3F) ) pCList.CharSet[10] |= 0x10;
+				if( boots  < 0x1F && (dbI[20]&0x3F) ) pCList.CharSet[10] |= 0x08;
+				if( pCList.CharSet[1] != 0xFF && (dbI[2]&0x3F) ) pCList.CharSet[10] |= 0x04;
+				if( pCList.CharSet[2] != 0xFF && (dbI[5]&0x3F) ) pCList.CharSet[10] |= 0x02;
+#endif
 			}
 
 			memcpy(sendbuf+lOfs, (char*)&pCList, sizeof(PMSG_CHARLIST));
