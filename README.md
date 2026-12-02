@@ -13,7 +13,7 @@ Everything needed to study and run the game is provided in a single package.
 | `Source/Client/` | The complete C++ source code of the `0.97.2 main.exe`. **Rewritten function-by-function from the original Webzen binary.** Ready to compile in Visual Studio 2022 or 2026. |
 | `Source/MuServer/` | The **1:1 ported source code of the original Webzen GameServer 0.96.40**, plus the EMU support servers (ConnectServer, JoinServer, DataServer). |
 | `Client/` | The playable game client folder. Contains the required SpiderMu Data files alongside the compiled `main.exe` built from `Source/Client`. |
-| `MuServer/` | The ready-to-run server environment. Includes all necessary server binaries, configuration files, and SQL Server database scripts (`MuServer/Database`). |
+| `MuServer/` | The ready-to-run server environment. Includes all necessary server binaries, configuration files, SQL Server database scripts (`MuServer/Database`) and the administration tools (`MuServer/tools`). |
 | `original/` | Contains the original, unmodified `0.97.2` Webzen binary (`main.exe`) that served as the base for the client reverse-engineering (MD5: `3b2c02ee4fae87d6a1840422cf97eb3d`). |
 
 ## ⚙️ The 1:1 Port & Client Source
@@ -59,5 +59,19 @@ Two distribution patches originally made inside the `.text` segment are integrat
 > **⚠️ CheckSum Warning**
 > The GameServer explicitly verifies the client executable. `MuServer/Data/lang/kor/CheckSum.dat` is pre-generated to match the `Client/main.exe` shipped in this repository. If you rebuild `main.exe`, the binary bytes will change, and the server will disconnect you immediately after character selection until you generate a new table for it. To fix it, run `MuServer/tools/CheckSumGen.exe`: it finds `Client/main.exe` and the table by itself, tells whether they match and rebuilds the table with one click, then restart the GameServer (source in `Source/MuServer/tools/checksum`).
 
-> **ZoneEditor**
+## 🧰 Server Tools
+
+Three administration tools ship ready to run in `MuServer/tools/`, each with its source in `Source/MuServer/tools/`. They find the server and client folders by themselves, speak English, Portuguese, Spanish and Vietnamese, and save nothing until you click **Save** (the previous data is backed up first).
+
+| Tool | What it is for |
+| :--- | :--- |
+| **ZoneEditor** | Accounts, bans, characters, inventory and vault, straight in the SQL Server database. Items are drawn in 3D as in the game, with the game tooltip. |
+| **ZoneTool** | The game data that must match on both sides: `item(Kor).txt` ↔ `Item.bmd`, skills, gates, quests, monster names, plus client texts, chat filters, server messages, shops and event bags. |
+| **CheckSumGen** | Rebuilds `CheckSum.dat` after you recompile `main.exe`. |
+
+| ZoneEditor: inventory | ZoneTool: shops |
+| :---: | :---: |
+| ![ZoneEditor inventory](docs/tools/zoneeditor-inventory.png) | ![ZoneTool shops](docs/tools/zonetool-shops.png) |
+
+Step-by-step instructions for each tool: [`MuServer/README.md`](MuServer/README.md#4-tools-muservertools).
 > `MuServer/tools/ZoneEditor.exe` edits accounts, characters, inventory and vault straight in the SQL Server database. It reads the connection from `MuServer/EMU/config.xml`, does not save the character, inventory or vault of an account that is online, and copies the stored inventory or vault to `backup\` before saving. Items appear in 3D as in the game, read from `Client/Data` (with a switch for the simple mode), and the tooltip follows the interface language. See `MuServer/README.md` (source in `Source/MuServer/tools/editor`).
