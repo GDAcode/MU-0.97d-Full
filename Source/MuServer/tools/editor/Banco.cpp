@@ -192,7 +192,7 @@ bool Banco::Conecta(const Conexao& c, std::wstring& erro)
 		SQLSMALLINT tam = 0;
 		const SQLRETURN r = SQLDriverConnectW(dbc, nullptr, const_cast<SQLWCHAR*>(reinterpret_cast<const SQLWCHAR*>(s.c_str())), SQL_NTS,
 			saida, ARRAYSIZE(saida), &tam, SQL_DRIVER_NOPROMPT);
-		SecureZeroMemory(&s[0], s.size() * sizeof(wchar_t));	// a string tinha a senha
+		SecureZeroMemory(&s[0], s.size() * sizeof(wchar_t));	// the string held the password
 		if (SQL_SUCCEEDED(r))
 		{
 			m_dbc = dbc;

@@ -892,7 +892,7 @@ void NivelExcellent(Inst& in, Obj& o, int type, const float* light, float alpha,
 }
 
 //---------------------------------------------------------------------------------------------
-// RenderItem3D e RenderItemInBox (ZzzInventory.cpp)
+// RenderItem3D and RenderItemInBox (ZzzInventory.cpp)
 
 int IsBowModel3D(int t) { return t == 0x221 || (t >= 0x223 && t < 0x22A); }	// StubSpider.cpp 0x08B6939D
 int IsBowItemBox(int t) { return t == 0x91 || (t >= 0x93 && t < 0x9A); }		// StubSpider.cpp 0x08B693E7

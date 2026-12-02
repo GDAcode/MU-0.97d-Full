@@ -2315,4 +2315,497 @@ int Dialogo(HWND dono, const std::wstring& titulo, const std::wstring& texto, st
 	return d.escolha;
 }
 
+//---------------------------------------------------------------------------------------------
+// Editable table (ZoneTool): a virtual ListView inside a container that handles the notifications.
+
+namespace {
+
+const wchar_t* kTabela = L"ZoneEditor.Tabela";
+
+struct DadosTabela
+{
+	HWND lv = nullptr;
+	HWND edicao = nullptr;
+	FonteTabela fonte;
+	int colFoco = 0;
+	int colClicada = -1;
+	int linhaEd = -1, colEd = -1;
+	bool fechando = false;
+};
+
+DadosTabela* DT(HWND t) { return reinterpret_cast<DadosTabela*>(GetWindowLongPtrW(t, GWLP_USERDATA)); }
+
+void NotificaTabela(HWND t, WORD code)
+{
+	SendMessageW(GetParent(t), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(t), code), reinterpret_cast<LPARAM>(t));
+}
+
+void FechaEdicao(HWND t, bool grava)
+{
+	DadosTabela* d = DT(t);
+	if (!d || !d->edicao || d->fechando)
+		return;
+	d->fechando = true;
+	HWND e = d->edicao;
+	const std::wstring texto = Texto(e);
+	const int linha = d->linhaEd, col = d->colEd;
+	d->edicao = nullptr;
+	DestroyWindow(e);
+	d->fechando = false;
+	if (grava && d->fonte.edita && d->fonte.texto && d->fonte.texto(linha, col) != texto)
+		d->fonte.edita(linha, col, texto);
+	InvalidateRect(d->lv, nullptr, FALSE);
+}
+
+void AbreEdicao(HWND t, int linha, int col);
+
+LRESULT CALLBACK SubEdicao(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR ref)
+{
+	HWND t = reinterpret_cast<HWND>(ref);
+	switch (msg)
+	{
+	case WM_GETDLGCODE:
+		return DLGC_WANTALLKEYS | DefSubclassProc(h, msg, wp, lp);
+	case WM_KEYDOWN:
+		if (wp == VK_RETURN || wp == VK_TAB)
+		{
+			DadosTabela* d = DT(t);
+			const int linha = d->linhaEd, col = d->colEd;
+			FechaEdicao(t, true);
+			SetFocus(d->lv);
+			if (wp == VK_TAB)
+			{
+				const int n = Header_GetItemCount(ListView_GetHeader(d->lv));
+				const int passo = (GetKeyState(VK_SHIFT) & 0x8000) ? -1 : 1;
+				for (int c = col + passo; c >= 0 && c < n; c += passo)
+					if (!d->fonte.editavel || d->fonte.editavel(linha, c))
+					{
+						AbreEdicao(t, linha, c);
+						break;
+					}
+			}
+			return 0;
+		}
+		if (wp == VK_ESCAPE)
+		{
+			DadosTabela* d = DT(t);
+			FechaEdicao(t, false);
+			SetFocus(d->lv);
+			return 0;
+		}
+		break;
+	case WM_CHAR:
+		if (wp == VK_RETURN || wp == VK_TAB || wp == VK_ESCAPE)
+			return 0;
+		break;
+	case WM_KILLFOCUS:
+		PostMessageW(t, WM_APP + 1, 0, 0);
+		break;
+	case WM_NCDESTROY:
+		RemoveWindowSubclass(h, SubEdicao, 1);
+		break;
+	}
+	return DefSubclassProc(h, msg, wp, lp);
+}
+
+void AbreEdicao(HWND t, int linha, int col)
+{
+	DadosTabela* d = DT(t);
+	if (!d || linha < 0 || col < 0)
+		return;
+	if (d->fonte.editavel && !d->fonte.editavel(linha, col))
+		return;
+	FechaEdicao(t, true);
+	ListView_EnsureVisible(d->lv, linha, FALSE);
+	RECT r;
+	ListView_GetSubItemRect(d->lv, linha, col, LVIR_BOUNDS, &r);
+	if (col == 0 && Header_GetItemCount(ListView_GetHeader(d->lv)) > 1)
+	{
+		RECT r1;
+		ListView_GetSubItemRect(d->lv, linha, 1, LVIR_BOUNDS, &r1);
+		r.right = r1.left;
+	}
+	RECT cli;
+	GetClientRect(d->lv, &cli);
+	int dx = 0;
+	if (r.right > cli.right)
+		dx = r.right - cli.right;
+	if (r.left - dx < 0)
+		dx = r.left;
+	if (dx)
+	{
+		ListView_Scroll(d->lv, dx, 0);
+		ListView_GetSubItemRect(d->lv, linha, col, LVIR_BOUNDS, &r);
+	}
+	d->colFoco = col;
+	d->linhaEd = linha;
+	d->colEd = col;
+	const std::wstring v = d->fonte.texto ? d->fonte.texto(linha, col) : L"";
+	d->edicao = CreateWindowExW(0, L"EDIT", v.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
+		r.left, r.top, std::max(60, (int)(r.right - r.left)), r.bottom - r.top, d->lv, nullptr, g_inst, nullptr);
+	SendMessageW(d->edicao, WM_SETFONT, reinterpret_cast<WPARAM>(g_f.texto), FALSE);
+	SetWindowSubclass(d->edicao, SubEdicao, 1, reinterpret_cast<DWORD_PTR>(t));
+	SendMessageW(d->edicao, EM_SETSEL, 0, -1);
+	SetFocus(d->edicao);
+}
+
+COLORREF CorEstado(int e, bool sel)
+{
+	if (sel)
+		return T().pillOnText;
+	switch (e)
+	{
+	case 1: return T().warning;		// changed
+	case 2: return T().error;		// server x client difference
+	case 3: case 4: return T().subtext;
+	default: return T().text;
+	}
+}
+
+LRESULT DesenhoTabela(DadosTabela* d, NMLVCUSTOMDRAW* cd)
+{
+	HWND lv = d->lv;
+	HDC dc = cd->nmcd.hdc;
+	switch (cd->nmcd.dwDrawStage)
+	{
+	case CDDS_PREPAINT:
+		return CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT;
+	case CDDS_ITEMPREPAINT:
+	{
+		const int i = (int)cd->nmcd.dwItemSpec;
+		const bool sel = ListView_GetItemState(lv, i, LVIS_SELECTED) != 0;
+		const bool foco = ListView_GetItemState(lv, i, LVIS_FOCUSED) != 0 && GetFocus() == lv;
+		HWND hd = ListView_GetHeader(lv);
+		const int colunas = hd ? Header_GetItemCount(hd) : 1;
+		for (int c = 0; c < colunas; ++c)
+		{
+			RECT r;
+			ListView_GetSubItemRect(lv, i, c, LVIR_BOUNDS, &r);
+			if (c == 0 && colunas > 1)
+			{
+				RECT r1;
+				ListView_GetSubItemRect(lv, i, 1, LVIR_BOUNDS, &r1);
+				r.right = r1.left;
+			}
+			const int e = d->fonte.estado ? d->fonte.estado(i, c) : 0;
+			COLORREF fundo = T().card;
+			if (e == 5)
+				fundo = Mistura(T().card, T().bg, 50);
+			else if (e == 2)
+				fundo = Mistura(T().card, T().error, 12);
+			else if (e == 1)
+				fundo = Mistura(T().card, T().warning, 12);
+			if (sel)
+				fundo = T().pillOnBg;
+			Preenche(dc, r, fundo);
+			RECT g = { r.right - 1, r.top, r.right, r.bottom };
+			Preenche(dc, g, Mistura(T().card, T().border, 60));
+			if (foco && c == d->colFoco)
+			{
+				RECT f = r;
+				InflateRect(&f, -1, -1);
+				Arredondado(dc, f, 3, nullptr, &T().accent, 1.5f);
+			}
+			const std::wstring s = d->fonte.texto ? d->fonte.texto(i, c) : L"";
+			RECT tr = r;
+			tr.left += 6;
+			tr.right -= 4;
+			Escreve(dc, TemHangul(s) ? g_f.coreano : g_f.texto, CorEstado(e, sel), s, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+		}
+		// What is left over to the right of the last column.
+		RECT ult, cli;
+		ListView_GetSubItemRect(lv, i, colunas - 1, LVIR_BOUNDS, &ult);
+		GetClientRect(lv, &cli);
+		if (ult.right < cli.right)
+		{
+			RECT resto = { ult.right, ult.top, cli.right, ult.bottom };
+			Preenche(dc, resto, T().card);
+		}
+		return CDRF_SKIPDEFAULT;
+	}
+	case CDDS_POSTPAINT:
+	{
+		RECT cli;
+		GetClientRect(lv, &cli);
+		const int n = ListView_GetItemCount(lv);
+		int topo = cli.top;
+		if (HWND hd = ListView_GetHeader(lv))
+		{
+			RECT rh;
+			GetWindowRect(hd, &rh);
+			topo = rh.bottom - rh.top;
+		}
+		if (n > 0)
+		{
+			RECT ult;
+			ListView_GetItemRect(lv, ListView_GetTopIndex(lv) + ListView_GetCountPerPage(lv) < n ? ListView_GetTopIndex(lv) + ListView_GetCountPerPage(lv) : n - 1, &ult, LVIR_BOUNDS);
+			topo = std::max(topo, (int)ult.bottom);
+		}
+		if (topo < cli.bottom)
+		{
+			RECT resto = { cli.left, topo, cli.right, cli.bottom };
+			Preenche(dc, resto, T().card);
+		}
+		return CDRF_DODEFAULT;
+	}
+	}
+	return CDRF_DODEFAULT;
+}
+
+LRESULT CALLBACK SubTabelaLv(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR ref)
+{
+	HWND t = reinterpret_cast<HWND>(ref);
+	DadosTabela* d = DT(t);
+	switch (msg)
+	{
+	case WM_NCDESTROY:
+		RemoveWindowSubclass(h, SubTabelaLv, 1);
+		break;
+	case WM_ERASEBKGND:
+	{
+		RECT rc;
+		GetClientRect(h, &rc);
+		Preenche(reinterpret_cast<HDC>(wp), rc, T().card);
+		return 1;
+	}
+	case WM_CTLCOLOREDIT:
+		SetTextColor(reinterpret_cast<HDC>(wp), T().text);
+		SetBkColor(reinterpret_cast<HDC>(wp), T().bg);
+		return reinterpret_cast<LRESULT>(g_brBg);
+	case WM_GETDLGCODE:
+		return DLGC_WANTARROWS | DLGC_WANTCHARS | DefSubclassProc(h, msg, wp, lp);
+	case WM_KEYDOWN:
+		if (d)
+		{
+			const int n = Header_GetItemCount(ListView_GetHeader(h));
+			const int linha = ListView_GetNextItem(h, -1, LVNI_FOCUSED);
+			if (wp == VK_LEFT || wp == VK_RIGHT)
+			{
+				d->colFoco = std::clamp(d->colFoco + (wp == VK_LEFT ? -1 : 1), 0, std::max(0, n - 1));
+				if (linha >= 0)
+				{
+					RECT r, cli;
+					ListView_GetSubItemRect(h, linha, d->colFoco, LVIR_BOUNDS, &r);
+					GetClientRect(h, &cli);
+					if (r.right > cli.right)
+						ListView_Scroll(h, r.right - cli.right, 0);
+					else if (r.left < 0)
+						ListView_Scroll(h, r.left, 0);
+				}
+				InvalidateRect(h, nullptr, FALSE);
+				return 0;
+			}
+			if ((wp == VK_F2 || wp == VK_RETURN) && linha >= 0)
+			{
+				AbreEdicao(t, linha, d->colFoco);
+				return 0;
+			}
+		}
+		break;
+	case WM_SETFOCUS:
+	case WM_KILLFOCUS:
+		InvalidateRect(h, nullptr, FALSE);
+		break;
+	}
+	return DefSubclassProc(h, msg, wp, lp);
+}
+
+LRESULT CALLBACK ProcTabela(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+	DadosTabela* d = DT(h);
+	switch (msg)
+	{
+	case WM_NCCREATE:
+		SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(new DadosTabela()));
+		break;
+	case WM_NCDESTROY:
+		delete d;
+		SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+		break;
+	case WM_SIZE:
+		if (d && d->lv)
+			MoveWindow(d->lv, 0, 0, LOWORD(lp), HIWORD(lp), TRUE);
+		return 0;
+	case WM_ERASEBKGND:
+		return 1;
+	case WM_SETFOCUS:
+		if (d && d->lv)
+			SetFocus(d->lv);
+		return 0;
+	case WM_APP + 1:	// the edit lost focus
+		if (d && d->edicao && GetFocus() != d->edicao)
+			FechaEdicao(h, true);
+		return 0;
+	case WM_NOTIFY:
+	{
+		NMHDR* n = reinterpret_cast<NMHDR*>(lp);
+		if (!d || n->hwndFrom != d->lv)
+		{
+			LRESULT r = 0;
+			if (TrataComum(h, msg, wp, lp, r))		// dark header
+				return r;
+			break;
+		}
+		switch (n->code)
+		{
+		case NM_CUSTOMDRAW:
+			return DesenhoTabela(d, reinterpret_cast<NMLVCUSTOMDRAW*>(lp));
+		case LVN_GETDISPINFOW:
+		{
+			NMLVDISPINFOW* di = reinterpret_cast<NMLVDISPINFOW*>(lp);
+			if ((di->item.mask & LVIF_TEXT) && di->item.pszText && di->item.cchTextMax > 0)
+			{
+				const std::wstring s = d->fonte.texto ? d->fonte.texto(di->item.iItem, di->item.iSubItem) : L"";
+				wcsncpy_s(di->item.pszText, di->item.cchTextMax, s.c_str(), _TRUNCATE);
+			}
+			return 0;
+		}
+		case NM_CLICK:
+		case NM_DBLCLK:
+		{
+			NMITEMACTIVATE* a = reinterpret_cast<NMITEMACTIVATE*>(lp);
+			LVHITTESTINFO ht{};
+			ht.pt = a->ptAction;
+			ListView_SubItemHitTest(d->lv, &ht);
+			if (ht.iSubItem >= 0)
+				d->colFoco = ht.iSubItem;
+			InvalidateRect(d->lv, nullptr, FALSE);
+			if (n->code == NM_DBLCLK && ht.iItem >= 0)
+				AbreEdicao(h, ht.iItem, ht.iSubItem);
+			return 0;
+		}
+		case LVN_COLUMNCLICK:
+			d->colClicada = reinterpret_cast<NMLISTVIEW*>(lp)->iSubItem;
+			NotificaTabela(h, ZN_ORDENA);
+			return 0;
+		case LVN_ITEMCHANGED:
+		{
+			NMLISTVIEW* nl = reinterpret_cast<NMLISTVIEW*>(lp);
+			if ((nl->uChanged & LVIF_STATE) && ((nl->uNewState ^ nl->uOldState) & LVIS_SELECTED))
+				NotificaTabela(h, ZN_SELECAO);
+			return 0;
+		}
+		case LVN_ODSTATECHANGED:
+			NotificaTabela(h, ZN_SELECAO);
+			return 0;
+		case LVN_BEGINSCROLL:
+			FechaEdicao(h, true);
+			return 0;
+		}
+		break;
+	}
+	}
+	return DefWindowProcW(h, msg, wp, lp);
+}
+
+} // namespace
+
+HWND Tabela(HWND pai, int id)
+{
+	static bool registrada = false;
+	if (!registrada)
+	{
+		Registra(kTabela, ProcTabela);
+		registrada = true;
+	}
+	HWND t = CreateWindowExW(0, kTabela, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, pai,
+		reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), g_inst, nullptr);
+	DadosTabela* d = DT(t);
+	d->lv = CreateWindowExW(0, WC_LISTVIEWW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS,
+		0, 0, 10, 10, t, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), g_inst, nullptr);
+	ListView_SetExtendedListViewStyle(d->lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_HEADERDRAGDROP);
+	SendMessageW(d->lv, WM_SETFONT, reinterpret_cast<WPARAM>(g_f.texto), FALSE);
+	ListView_SetBkColor(d->lv, T().card);
+	ListView_SetTextBkColor(d->lv, T().card);
+	ListView_SetTextColor(d->lv, T().text);
+	Escuro(d->lv);
+	if (HWND hd = ListView_GetHeader(d->lv))
+	{
+		Escuro(hd, L"DarkMode_ItemsView");
+		SendMessageW(hd, WM_SETFONT, reinterpret_cast<WPARAM>(g_f.textoSB), FALSE);
+	}
+	SendMessageW(d->lv, WM_CHANGEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
+	SetWindowSubclass(d->lv, SubTabelaLv, 1, reinterpret_cast<DWORD_PTR>(t));
+	return t;
+}
+
+HWND TabelaLista(HWND t) { DadosTabela* d = DT(t); return d ? d->lv : nullptr; }
+
+void TabelaColunas(HWND t, const std::vector<std::pair<std::wstring, int>>& colunas)
+{
+	DadosTabela* d = DT(t);
+	if (!d)
+		return;
+	FechaEdicao(t, false);
+	while (ListView_DeleteColumn(d->lv, 0))
+	{
+	}
+	for (size_t i = 0; i < colunas.size(); ++i)
+	{
+		LVCOLUMNW c{};
+		c.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+		c.pszText = const_cast<wchar_t*>(colunas[i].first.c_str());
+		c.cx = colunas[i].second;
+		c.iSubItem = (int)i;
+		ListView_InsertColumn(d->lv, (int)i, &c);
+	}
+	d->colFoco = 0;
+}
+
+void TabelaFonte(HWND t, const FonteTabela& f)
+{
+	if (DadosTabela* d = DT(t))
+		d->fonte = f;
+}
+
+void TabelaAtualiza(HWND t)
+{
+	DadosTabela* d = DT(t);
+	if (!d)
+		return;
+	FechaEdicao(t, false);
+	const int n = d->fonte.linhas ? d->fonte.linhas() : 0;
+	ListView_SetItemCountEx(d->lv, n, LVSICF_NOSCROLL | LVSICF_NOINVALIDATEALL);
+	InvalidateRect(d->lv, nullptr, FALSE);
+}
+
+std::vector<int> TabelaSelecionadas(HWND t)
+{
+	std::vector<int> r;
+	DadosTabela* d = DT(t);
+	if (!d)
+		return r;
+	for (int i = ListView_GetNextItem(d->lv, -1, LVNI_SELECTED); i >= 0; i = ListView_GetNextItem(d->lv, i, LVNI_SELECTED))
+		r.push_back(i);
+	return r;
+}
+
+int TabelaLinha(HWND t)
+{
+	DadosTabela* d = DT(t);
+	if (!d)
+		return -1;
+	const int f = ListView_GetNextItem(d->lv, -1, LVNI_FOCUSED);
+	if (f >= 0 && ListView_GetItemState(d->lv, f, LVIS_SELECTED))
+		return f;
+	return ListView_GetNextItem(d->lv, -1, LVNI_SELECTED);
+}
+
+void TabelaSeleciona(HWND t, int linha)
+{
+	DadosTabela* d = DT(t);
+	if (!d)
+		return;
+	ListView_SetItemState(d->lv, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+	if (linha >= 0)
+	{
+		ListView_SetItemState(d->lv, linha, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+		ListView_EnsureVisible(d->lv, linha, FALSE);
+	}
+}
+
+int TabelaColunaClicada(HWND t) { DadosTabela* d = DT(t); return d ? d->colClicada : -1; }
+int TabelaColunaFoco(HWND t) { DadosTabela* d = DT(t); return d ? d->colFoco : 0; }
+bool TabelaEditando(HWND t) { DadosTabela* d = DT(t); return d && d->edicao; }
+
 } // namespace ui

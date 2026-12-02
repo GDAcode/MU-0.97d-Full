@@ -28,6 +28,7 @@ enum : WORD
 	ZN_SELECAO,				// grid: the selected item changed
 	ZN_APAGAR,				// grid: Delete on the selected item
 	ZN_RENDER,				// grid: images from the 3D drawing have arrived (the owner reads render::Mensagens)
+	ZN_ORDENA,				// table: header click (TabelaColunaClicada)
 };
 
 struct Fontes
@@ -117,5 +118,28 @@ struct CampoDlg
 // Returns the index of the chosen button (Esc or close: cancel). padrao: the Enter button.
 int Dialogo(HWND dono, const std::wstring& titulo, const std::wstring& texto, std::vector<CampoDlg>& campos,
 	const std::vector<std::wstring>& botoes, int padrao, int cancelar, bool perigo = false);
+
+// Editable table (used by ZoneTool): virtual ListView, cells painted by state, in-cell editing
+// (double click, F2 or Enter; Tab goes to the next one; Esc cancels) and a focused column (arrow keys). Sends
+// ZN_SELECAO and ZN_ORDENA (header click) to the parent, as WM_COMMAND.
+struct FonteTabela
+{
+	std::function<int()> linhas;
+	std::function<std::wstring(int linha, int col)> texto;
+	std::function<int(int linha, int col)> estado;		// 0 normal, 1 changed, 2 difference, 3/4 on one side only, 5 no field
+	std::function<bool(int linha, int col)> editavel;
+	std::function<void(int linha, int col, const std::wstring& valor)> edita;
+};
+HWND Tabela(HWND pai, int id);
+HWND TabelaLista(HWND t);					// the inner ListView (focus, keys)
+void TabelaColunas(HWND t, const std::vector<std::pair<std::wstring, int>>& colunas);
+void TabelaFonte(HWND t, const FonteTabela& f);
+void TabelaAtualiza(HWND t);				// row count and redraw
+std::vector<int> TabelaSelecionadas(HWND t);
+int TabelaLinha(HWND t);					// the focused row selected, or -1
+void TabelaSeleciona(HWND t, int linha);
+int TabelaColunaClicada(HWND t);
+int TabelaColunaFoco(HWND t);
+bool TabelaEditando(HWND t);
 
 } // namespace ui

@@ -1,0 +1,11 @@
+// ZoneTool.rc: resources. ASCII only. The zoneui directory is in the rc include (through the link with the
+// zoneui target).
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP			ICON	"res\zoneemu.ico"
+
+1 RT_MANIFEST "ZoneTool.manifest"
+
+// The zoneui embedded fonts (RCDATA). Always at the end of the .rc.
+#include "zoneui.rc2"

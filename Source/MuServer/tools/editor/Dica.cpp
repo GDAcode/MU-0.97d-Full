@@ -671,7 +671,7 @@ int IsWingItem_387(short Type)
 	return 0;
 }
 
-// @ 0x08B69F7E IsWingGroupHead e 0x08B69FD0 / FE0 / FF0 / 0x08B6A002 IsWingGroupA..D.
+// @ 0x08B69F7E IsWingGroupHead and 0x08B69FD0 / FE0 / FF0 / 0x08B6A002 IsWingGroupA..D.
 int IsWingGroupHead(short Type) { return (Type == 0x183 || Type == 0x194 || Type == 0x198 || Type == 0x19C) ? 1 : 0; }
 int IsWingGroupA(short Type) { return IsWingGroupHead(Type); }
 int IsWingGroupB(short Type) { return IsWingGroupHead((short)(Type - 1)); }

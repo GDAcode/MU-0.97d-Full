@@ -78,7 +78,7 @@ constexpr int kStatMax = 32767;				// the attribute columns are smallint (schema
 // gRegenRect of map 0 (Source/MapClass.cpp:57). If the cell is not walkable, the GS picks another
 // one on entry (Source/user.cpp:1041-1047).
 constexpr int kLorenciaX = 142, kLorenciaY = 126;
-// CtlCode (Source/DSProtocol.cpp:686, Source/user.cpp:1333 e 1364).
+// CtlCode (Source/DSProtocol.cpp:686, Source/user.cpp:1333 and 1364).
 constexpr int kCtlBloqueado = 0x01, kCtlItensTravados = 0x02, kCtlGm = 0x08;
 
 //---------------------------------------------------------------------------------------------
