@@ -9,7 +9,7 @@ after character select. Every rebuilt `main.exe` needs a new table.
 
 ## Usage
 
-`MuServer\CheckSumGen.exe` ships ready to run. It walks up to 4 folders looking for
+`MuServer\tools\CheckSumGen.exe` ships ready to run. It walks up to 4 folders looking for
 `Client\main.exe` and `Data\lang\kor\CheckSum.dat`, checks whether the table matches and shows the
 state:
 

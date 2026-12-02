@@ -6,3 +6,8 @@ obj/
 *.log
 Client/Temp/
 Source/MuServer/build/
+# Created at run time by the ZoneEmu windows and the ZoneEditor
+ZoneUi.ini
+ZoneEditor.ini
+ZoneTool.ini
+MuServer/tools/backup/

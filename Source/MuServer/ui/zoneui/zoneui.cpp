@@ -263,7 +263,7 @@ enum { H_NONE, H_MENU, H_ACTION, H_SERVER, H_SEARCH, H_FILTER, H_THUMB, H_TRACK,
 
 struct Hit { RECT rc; int type; int idx; int radius; };
 
-struct SrvItem { std::wstring name, status, cls, title; int state, level; BOOL current; };
+struct SrvItem { std::wstring name, status, cls, title; int state, level; BOOL current; UINT cmd; };
 struct CardItem { std::wstring label, value, accent; BOOL smallTxt; std::vector<float> spark; };
 struct ActItem { std::wstring label; UINT cmd; HMENU popup; BOOL primary; };
 struct LogLine { wchar_t time[9]; std::wstring text, lower; int kind; unsigned long long seq; };
@@ -323,6 +323,11 @@ struct ZuiWindow
 	int				newCount;		// new lines arrived while the view was stopped
 	DWORD			toastUntil;
 	std::wstring	toast;
+	// Host area (ZuiSetContent)
+	int				contentMode, contentLogH;
+	RECT			contentRc;		// the last one reported to the host
+	ZuiContentCallback	contentCb;
+	void *			contentCtx;
 };
 
 namespace {
@@ -684,7 +689,7 @@ void PaintSidebar(ZuiWindow *w, HDC dc, int H)
 			const SrvItem &s = w->servers[i];
 			if( s.level != 0 ) continue;
 			RECT rc = { 10, y, 54, y + 40 };
-			BOOL click = !s.current && (!s.cls.empty() || !s.title.empty());
+			BOOL click = !s.current && (s.cmd != 0 || !s.cls.empty() || !s.title.empty());
 			if( s.current ) RRect(dc, rc, 8, &C_SIDE_ACTIVE, NULL);
 			else if( click && IsHot(w, H_SERVER, (int)i) ) RRect(dc, rc, 8, &C_SIDE_HOVER, NULL);
 			if( s.current )
@@ -723,7 +728,7 @@ void PaintSidebar(ZuiWindow *w, HDC dc, int H)
 		if( s.level == 0 )
 		{
 			RECT rc = { 14, y, sw - 14, y + 38 };
-			BOOL click = !s.current && (!s.cls.empty() || !s.title.empty());
+			BOOL click = !s.current && (s.cmd != 0 || !s.cls.empty() || !s.title.empty());
 			if( s.current ) RRect(dc, rc, 8, &C_SIDE_ACTIVE, NULL);
 			else if( click && IsHot(w, H_SERVER, (int)i) ) RRect(dc, rc, 8, &C_SIDE_HOVER, NULL);
 			if( s.current )
@@ -1149,8 +1154,42 @@ void PaintMenuBar(ZuiWindow *w, HDC dc, int x0, int W)
 	}
 }
 
+// Top of what comes after the header and the cards (the same computation as PaintAll).
+int BodyTop(ZuiWindow *w)
+{
+	int y = (w->menu && GetMenuItemCount(w->menu) > 0) ? MENUBAR_H : 0;
+	y += HEADER_H;
+	return w->cards.empty() ? y + 18 : y + 18 + CARD_H + 14;
+}
+
+// The host area in ZUI_CONTENT_HOST mode: the width of the cards, between them and the bottom log.
+BOOL ContentRect(ZuiWindow *w, RECT *rc)
+{
+	SetRectEmpty(rc);
+	if( w->contentMode != ZUI_CONTENT_HOST ) return FALSE;
+	RECT cl;
+	GetClientRect(w->hwnd, &cl);
+	int sw = w->collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_W;
+	int bottom = cl.bottom - 22;
+	if( w->contentLogH > 0 ) bottom -= w->contentLogH + 14;
+	SetRect(rc, sw + 28, BodyTop(w), cl.right - 28, bottom);
+	if( rc->right <= rc->left || rc->bottom <= rc->top ) { SetRectEmpty(rc); return FALSE; }
+	return TRUE;
+}
+
+// Recomputes the host area and reports it if it changed.
+void UpdateContent(ZuiWindow *w)
+{
+	RECT rc;
+	ContentRect(w, &rc);
+	if( EqualRect(&rc, &w->contentRc) ) return;
+	w->contentRc = rc;
+	if( w->contentCb ) w->contentCb(w, &rc, w->contentCtx);
+}
+
 void PaintAll(ZuiWindow *w, HDC dc, int W, int H)
 {
+	UpdateContent(w);
 	w->hits.clear();
 	int sw = w->collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_W;
 	PaintSidebar(w, dc, H);
@@ -1166,7 +1205,20 @@ void PaintAll(ZuiWindow *w, HDC dc, int W, int H)
 	int cardsTop = y + 18;
 	PaintCards(w, dc, sw, cardsTop, W);
 	int logTop = w->cards.empty() ? y + 18 : cardsTop + CARD_H + 14;
-	PaintLog(w, dc, sw, logTop, W, H);
+	if( w->contentMode == ZUI_CONTENT_HOST )
+	{
+		// The middle area belongs to the host (child windows); the log goes in the bottom strip, if any.
+		if( w->contentLogH > 0 ) PaintLog(w, dc, sw, Max(logTop, H - 22 - w->contentLogH), W, H);
+		else
+		{
+			w->rows = w->total = 0;
+			w->vis.clear();
+			SetRectEmpty(&w->logArea);
+			SetRectEmpty(&w->track);
+			SetRectEmpty(&w->thumb);
+		}
+	}
+	else PaintLog(w, dc, sw, logTop, W, H);
 
 	// Foco do teclado: anel de 2 px a 2 px do elemento (o :focus-visible do mockup).
 	if( w->kbFocus && w->focusType != H_NONE )
@@ -1961,6 +2013,7 @@ void Activate(ZuiWindow *w, int type, int idx)
 		if( idx >= 0 && idx < (int)w->servers.size() )
 		{
 			const SrvItem &s = w->servers[idx];
+			if( s.cmd ) { PostMessageW(w->hwnd, WM_COMMAND, MAKEWPARAM(s.cmd, 0), 0); break; }
 			HWND other = FindWindowW(s.cls.empty() ? NULL : s.cls.c_str(), s.title.empty() ? NULL : s.title.c_str());
 			if( other && other != w->hwnd )
 			{
@@ -2853,6 +2906,11 @@ ZuiWindow *ZuiAttach(HWND hWnd, const ZuiConfig *cfg)
 	w->viewFirst = 0;
 	w->newCount = 0;
 	w->toastUntil = 0;
+	w->contentMode = ZUI_CONTENT_DEFAULT;
+	w->contentLogH = 0;
+	SetRectEmpty(&w->contentRc);
+	w->contentCb = NULL;
+	w->contentCtx = NULL;
 	SetPropW(hWnd, ZUI_PROP, (HANDLE)w);
 
 	// The legacy strip is a child window: the parent does not paint over it.
@@ -2983,6 +3041,7 @@ void ZuiSetServers(ZuiWindow *w, const ZuiServerItem *items, int count)
 		s.state = items[i].state;
 		s.level = items[i].level;
 		s.current = items[i].current;
+		s.cmd = items[i].cmd;
 		w->servers.push_back(s);
 	}
 }
@@ -3001,6 +3060,7 @@ void ZuiSetCards(ZuiWindow *w, const ZuiCard *cards, int count)
 		if( cards[i].spark && cards[i].sparkCount > 0 ) c.spark.assign(cards[i].spark, cards[i].spark + cards[i].sparkCount);
 		w->cards.push_back(c);
 	}
+	UpdateContent(w);
 }
 
 void ZuiSetActions(ZuiWindow *w, const ZuiAction *actions, int count)
@@ -3027,8 +3087,33 @@ void ZuiSetFooter(ZuiWindow *w, const wchar_t *label, const wchar_t *value, cons
 	w->footLine2 = line2 ? line2 : L"";
 }
 
-void ZuiSetMenu(ZuiWindow *w, HMENU menu) { if( w ) w->menu = menu; }
+void ZuiSetMenu(ZuiWindow *w, HMENU menu) { if( w ) { w->menu = menu; UpdateContent(w); } }
 HMENU ZuiGetMenu(ZuiWindow *w) { return w ? w->menu : NULL; }
+
+void ZuiSetContent(ZuiWindow *w, int mode, int logHeight)
+{
+	if( !w ) return;
+	w->contentMode = (mode == ZUI_CONTENT_HOST) ? ZUI_CONTENT_HOST : ZUI_CONTENT_DEFAULT;
+	w->contentLogH = logHeight > 0 ? logHeight : 0;
+	UpdateContent(w);
+	Redraw(w);
+}
+
+BOOL ZuiGetContentRect(ZuiWindow *w, RECT *rc)
+{
+	if( rc ) SetRectEmpty(rc);
+	if( !w || !rc ) return FALSE;
+	ContentRect(w, rc);
+	return !IsRectEmpty(rc);
+}
+
+void ZuiSetContentCallback(ZuiWindow *w, ZuiContentCallback cb, void *ctx)
+{
+	if( !w ) return;
+	w->contentCb = cb;
+	w->contentCtx = ctx;
+	if( cb && !IsRectEmpty(&w->contentRc) ) cb(w, &w->contentRc, ctx);
+}
 
 void ZuiLogAdd(ZuiWindow *w, int kind, const SYSTEMTIME *time, const wchar_t *text)
 {
@@ -3572,6 +3657,7 @@ BOOL ZuiHandleMessage(ZuiWindow *w, HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
 	case WM_SIZE:
 		UpdateCollapsed(w);
+		UpdateContent(w);
 		Redraw(w);
 		return FALSE;
 
@@ -3718,7 +3804,8 @@ BOOL ZuiHandleMessage(ZuiWindow *w, HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 		return TRUE;
 
 	case WM_SETCURSOR:
-		if( LOWORD(lParam) == HTCLIENT )
+		// In the host area, each child window owns its cursor (the I-beam of the text field, for example).
+		if( LOWORD(lParam) == HTCLIENT && ((HWND)wParam == hWnd || w->contentMode != ZUI_CONTENT_HOST) )
 		{
 			POINT pt;
 			GetCursorPos(&pt);

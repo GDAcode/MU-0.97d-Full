@@ -11,7 +11,9 @@ window, without touching the server logic:
   selection, copy (Ctrl+C, Ctrl+A, context menu) and the "Go to end" button;
 - dark menu bar and drawn dropdown menu (submenus, keyboard, mnemonics, checked and disabled
   items), built from the window's own `HMENU`;
-- drawn About, a strip for legacy code that paints with `TextOut`, embedded fonts and icon.
+- drawn About, a strip for legacy code that paints with `TextOut`, embedded fonts and icon;
+- (version 3) host area: the middle of the window for the program's own controls, with the log in a
+  strip at the bottom, and sidebar items that send a command (navigation between screens).
 
 GDI+ draws what needs antialiasing (corners, symbol, log icons, sparkline); GDI draws the text
 (ClearType) and the fills. Everything goes into an off-screen buffer, copied in `WM_PAINT`: the window
@@ -155,7 +157,7 @@ Everything in `zoneui.h`. Text is always UTF-16, copied internally (the caller c
 | `ZuiHandleMessage(...)` | At the start of the WndProc. |
 | `ZuiInvalidate(w)` | Redraws (asynchronous). |
 | `ZuiSetTitle`, `ZuiSetSubtitle` | Large title and the line above it. |
-| `ZuiSetServers(w, items, n)` | The sidebar. Each item: name, status text, `ZUI_STATE_ON/OFF/NONE`, level (0 server, 1 subitem), whether it is the current window, and `wndClass`/`wndTitle` of the window to bring to front on click (`FindWindow`). |
+| `ZuiSetServers(w, items, n)` | The sidebar. Each item: name, status text, `ZUI_STATE_ON/OFF/NONE`, level (0 server, 1 subitem), whether it is the current window, and `wndClass`/`wndTitle` of the window to bring to front on click (`FindWindow`) or, in version 3, `cmd` (the click sends `WM_COMMAND(cmd)` to the window itself). |
 | `ZuiSetCards(w, cards, n)` | Up to 4 cards: label, value, mono highlight, `smallValue` (text instead of a number), sparkline. The sparkline shows when the card is at least 250 px wide. |
 | `ZuiSetActions(w, acts, n)` | Header buttons: `cmd` (sends `WM_COMMAND`) or `popup` (opens the submenu in the drawn menu); one `primary`. |
 | `ZuiSetFooter(w, label, value, line2)` | Sidebar footer card. |
@@ -163,6 +165,8 @@ Everything in `zoneui.h`. Text is always UTF-16, copied internally (the caller c
 | `ZuiLogAdd`, `ZuiLogAddA` | One log line (time NULL: now), `ZUI_LOG_NORMAL/ERROR/WARNING/EVENT`. Keeps the last `ZUI_LOG_MAX` (5,000). |
 | `ZuiLogClear`, `ZuiLogSetNotice` | Clears; replaces the list with a notice (NULL restores it). |
 | `ZuiCreateLegacyStrip`, `ZuiLegacyStripClear`, `ZuiLegacyStripSetPlaceholder` | The strip for legacy painting. |
+| `ZuiSetContent(w, mode, logHeight)` | (version 3) `ZUI_CONTENT_HOST`: the middle of the window belongs to the host and the log moves to a strip `logHeight` px tall (0: no log). `ZUI_CONTENT_DEFAULT` goes back to the cards and log. |
+| `ZuiGetContentRect(w, &rc)`, `ZuiSetContentCallback(w, cb, ctx)` | (version 3) The host area rectangle, in client coordinates, and the notice on each change (size, collapsed sidebar, cards, menu). |
 | `ZuiShowAbout(owner, &info)` | Drawn About, modal and centered on the owner: title, copyright lines and credits in two columns. Enter, Esc, space, OK or a click outside close it; Ctrl+C copies. |
 
 In the log, zoneui's own: click selects, Shift+click extends, Ctrl+click toggles, dragging
@@ -175,6 +179,29 @@ Below `cfg.collapseBelow` px of width (1040 by default), the sidebar collapses t
 (abbreviation and state of each server). Tab goes through servers, menus, buttons, search and filters, with a
 focus ring; Enter or space activates. State is never color only: on/off in writing, filled dot or ring,
 a differently shaped icon for each line kind.
+
+## Host area (version 3)
+
+For a program that is not just a log (an editor, a tool), the main area can belong to the host:
+
+```cpp
+ZuiSetContent(g_zui, ZUI_CONTENT_HOST, 160);       // log in a 160 px strip at the bottom
+ZuiSetContentCallback(g_zui, OnArea, NULL);         // called right away with the current rectangle
+
+void OnArea(ZuiWindow *w, const RECT *rc, void *ctx)
+{
+    MoveWindow(g_painel, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top, TRUE);
+}
+```
+
+zoneui paints the background and the top (and the cards, if any); the host puts child windows in the
+rectangle (the window has `WS_CLIPCHILDREN`, so they stay on top). The keyboard of the children belongs
+to the host: in the message loop, `IsDialogMessage(hWnd, &msg)` when focus is on a child gives Tab
+between the fields. In this mode the cursor over a child is the child's own (zoneui only changes the
+cursor over its own window).
+
+To navigate between screens from the sidebar, each item carries `cmd` (the `WM_COMMAND` ID) and the
+current screen's item goes with `current = TRUE`. `tools/editor` (ZoneEditor) uses both.
 
 ## Theme
 

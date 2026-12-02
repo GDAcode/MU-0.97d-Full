@@ -1,0 +1,11 @@
+// ZoneEditor.rc: resources. ASCII only. The zoneui directory is in the rc include path (through the link
+// with the zoneui target): that is how the rc finds zoneui.rc2, the fonts and the res folder.
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP			ICON	"res\zoneemu.ico"
+
+1 RT_MANIFEST "ZoneEditor.manifest"
+
+// The zoneui embedded fonts (RCDATA). Always at the end of the .rc.
+#include "zoneui.rc2"
