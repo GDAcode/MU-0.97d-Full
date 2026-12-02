@@ -184,8 +184,10 @@ BOOL CGate::CheckGateLevel(int aIndex, int GateNumber)
 		return FALSE;
 	}
 
-	if( lpObj->X < m_Sx[GateNumber]-5 || lpObj->X > m_Ex[GateNumber]+5 ||
-		lpObj->Y < m_Sy[GateNumber]-5 || lpObj->Y > m_Ey[GateNumber]+5 )
+	// SECURITY FIX (2026-12-02): the position is the one the server validated (ProtocolMove.cpp,
+	// MoveCheckClientPos); besides the server position, the cells of the validated path the character can
+	// already have reached count, because the client walks faster than the server simulation.
+	if( gObjMoveIsInRect(aIndex, m_Sx[GateNumber]-5, m_Sy[GateNumber]-5, m_Ex[GateNumber]+5, m_Ey[GateNumber]+5) == FALSE )
 	{
 		return FALSE;
 	}

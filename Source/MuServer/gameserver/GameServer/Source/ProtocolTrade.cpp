@@ -276,6 +276,24 @@ void CGTradeResponseRecv(LPPMSG_TRADE_RESPONSE lpMsg, int aIndex)
 		Result = 0;
 		lpMsg->Response = 0x00;
 	}
+	// SECURITY FIX (2026-12-02): trade state confusion / item duplication. TargetNumber is also set by party and
+	// guild requests and never cleared, so 0x37 could "accept" a trade nobody asked for and switch the
+	// inventory of a player who was in the vault or the chaos box (gObjInventoryTrans). A reply is only valid
+	// while both sides are in a pending trade request with each other; anything else is ignored without
+	// touching either side's state. This also stops the gObj[-1] accesses below when number is invalid.
+	if( !CHECK_LIMIT(aIndex, MAX_OBJECT) || !CHECK_LIMIT(number, MAX_OBJECT) )
+	{
+		return;
+	}
+	if( !(gObj[aIndex].m_IfState.use && gObj[aIndex].m_IfState.type == I_TRADE && gObj[aIndex].m_IfState.state == 0) )
+	{
+		return;
+	}
+	if( !(gObj[number].m_IfState.use && gObj[number].m_IfState.type == I_TRADE && gObj[number].m_IfState.state == 0 &&
+		gObj[number].TargetNumber == aIndex) )
+	{
+		return;
+	}
 	// 상대가 접속 중인지 체크
 	if( gObjIsConnected(number) == FALSE ) 
 	{	
@@ -439,7 +457,7 @@ void CGTradeMoneyRecv(LPPMSG_TRADE_GOLD lpMsg, int aIndex)
 	}
 	
 	// 거래중이 아니라면..  취소
-	if( !gObj[aIndex].m_IfState.use && (gObj[aIndex].m_IfState.type != I_TRADE )) return;
+	if( !gObj[aIndex].m_IfState.use || (gObj[aIndex].m_IfState.type != I_TRADE )) return;	// SECURITY FIX (2026-12-02): was &&, so TradeMoney could be set from any other interface
 
 	// 최대 거래 금액은 50000000 을 넘을수 없다.
 	// 0.96.40 (0x0041E210): the cap is 100.000.000

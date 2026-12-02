@@ -3,6 +3,27 @@
 #include "Main.h"
 #include "TDbManager.h"
 #include "TServerManager.h"
+#include <wincrypt.h>
+#pragma comment(lib, "advapi32.lib")
+
+// SECURITY FIX (2026-12-02): random source for the map-change auth codes (see JGPMoveMap...).
+static int JoinSecureRandomInt()
+{
+	static HCRYPTPROV hProv = 0;
+	int iValue = 0;
+	// ----
+	if(hProv == 0)
+	{
+		CryptAcquireContext(&hProv, NULL, NULL, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT | CRYPT_SILENT);
+	}
+	if(hProv == 0 || CryptGenRandom(hProv, sizeof(iValue), (BYTE*)&iValue) == FALSE)
+	{
+		LARGE_INTEGER li;
+		QueryPerformanceCounter(&li);
+		iValue = (int)(li.LowPart ^ (GetTickCount() << 16) ^ (rand() << 8) ^ rand());
+	}
+	return iValue;
+}
 
 //-------------------------------------------------------------------------------------------------------------------------------------------
 // # Developed by Leo123[BoR]
@@ -207,6 +228,16 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 			{
 				if(g_DbManager.Fetch() == SQL_SUCCESS)
 				{																							// ####
+					// SECURITY FIX (2026-12-02): from here on use the id exactly as stored, so "TEST" and "test"
+					// are the same account for the online checks of the JoinServer and the GameServer.
+					char szDbAccountID[64] = {0};
+					g_DbManager.GetStr("memb___id", szDbAccountID);
+					if(szDbAccountID[0] != 0 && strlen(szDbAccountID) <= 10 && _stricmp(szDbAccountID, szAccountID) == 0)
+					{
+						memset(szAccountID, 0, 11);
+						memcpy(szAccountID, szDbAccountID, strlen(szDbAccountID));
+					}
+					// ----
 					DBNumber = g_DbManager.GetInt("memb_guid");
 					BlocCode = g_DbManager.GetInt("bloc_code");
 					// ----
@@ -219,7 +250,7 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 						// ----
 						// # MD5 Login
 						// ----
-						wsprintf(szTemp, "SELECT memb__pwd from MEMB_INFO where memb___id='%s'", szAccountID);
+						wsprintf(szTemp, "SELECT memb__pwd from MEMB_INFO where memb___id='%s'", SqlQ(szAccountID));
 						// ----
 						if(g_DbManager.GetAsBinary(szTemp, btBinaryPass) > 0)
 						{
@@ -262,9 +293,9 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 						{
 							Result = eIDPASSRESULT_BADPASS;
 							// ----
-							g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][JGPAccountRequest][NON-MD5] :: Wrong Password - ID : %s, Pass : %s",
-								szAccountID,
-								szPassword);
+							// SECURITY FIX (2026-12-02): the stored password (szPassword) was written to the log here.
+							g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][JGPAccountRequest][NON-MD5] :: Wrong Password - ID : %s",
+								szAccountID);
 						}
 					}
 					// ----
@@ -441,10 +472,12 @@ void GJReqMapSvrMove(int aIndex, PMSG_REQ_MAPSVRMOVE * lpMsg)
 	memcpy(pMsg.szAccountID, lpMsg->szAccountID, 11);
 	memcpy(pMsg.szCharName, lpMsg->szCharName, 11);
 	// ----
-	iJoinAuthCode1				= GetTickCount();
-	iJoinAuthCode2				= GetTickCount() + rand() % 10000;
-	iJoinAuthCode3				= GetTickCount() + rand() % 777;
-	iJoinAuthCode4				= GetTickCount() + rand() % 8911;
+	// SECURITY FIX (2026-12-02): the map-change codes were GetTickCount() plus a small rand(), easy to guess
+	// from the server uptime. They now come from the Windows crypto random generator.
+	iJoinAuthCode1				= JoinSecureRandomInt();
+	iJoinAuthCode2				= JoinSecureRandomInt();
+	iJoinAuthCode3				= JoinSecureRandomInt();
+	iJoinAuthCode4				= JoinSecureRandomInt();
 	// ----
 	pMsg.iIndex					= lpMsg->iIndex;
 	pMsg.btX					= lpMsg->btX;

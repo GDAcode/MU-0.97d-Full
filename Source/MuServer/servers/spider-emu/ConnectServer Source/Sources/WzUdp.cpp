@@ -91,12 +91,17 @@ BOOL WzUdp::SetProtocolCore(void (*pc)(BYTE, BYTE*, int))
 }
 
 
+// SECURITY FIX (2026-12-02): the load reports (player count / percentage per server) arrived on all interfaces
+// without any authentication, so anyone could change the server list shown to players. The UDP port now
+// listens on <ConnectServer><UDPBindIp> (default 127.0.0.1: the GameServer runs on this machine).
+char g_szUdpBindIp[16] = "127.0.0.1";
+
 BOOL WzUdp::RecvSet(int port)
 {
 	m_Port						= port;
     m_SockAddr.sin_port			= htons(port);
 	m_SockAddr.sin_family		= AF_INET;
-    m_SockAddr.sin_addr.s_addr	= htonl(INADDR_ANY);
+    m_SockAddr.sin_addr.s_addr	= inet_addr(g_szUdpBindIp);
 	
 	if( bind(m_Socket, (SOCKADDR *)&m_SockAddr, sizeof(m_SockAddr)) == SOCKET_ERROR )
     {		

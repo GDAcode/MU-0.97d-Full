@@ -231,7 +231,7 @@ void CQuestInfo::InitQuestItem()
 // 0x0043D0C0. The limit is "> MAX_QUEST" in the binary (as in S5.4), not ">=".
 LPQUEST_INFO CQuestInfo::GetQuestInfo(int QuestIndex)
 {
-	if( QuestIndex < 0 || QuestIndex > MAX_QUEST )
+	if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )	// SECURITY FIX (2026-12-02): >= (index 200 read past QuestInfo[200])
 		return NULL;
 
 	if( QuestInfo[QuestIndex].QuestIndex == -1 )
@@ -245,7 +245,7 @@ LPQUEST_INFO CQuestInfo::GetQuestInfo(int QuestIndex)
 // 0x0043CDE0. Quest state on the character: 2 bits per quest in m_Quest.
 int CQuestInfo::GetQuestState(LPOBJECTSTRUCT lpObj, int QuestIndex)
 {
-	if( QuestIndex < 0 || QuestIndex > MAX_QUEST )
+	if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )	// SECURITY FIX (2026-12-02): >= (index 200 read past QuestInfo[200])
 		return 0;
 
 	int index = QuestIndex/4;
@@ -257,7 +257,7 @@ int CQuestInfo::GetQuestState(LPOBJECTSTRUCT lpObj, int QuestIndex)
 // 0.96.40 (0x0043CE60). The whole m_Quest byte that holds the quest (4 quests per byte).
 BYTE CQuestInfo::GetQuestStateBYTE(LPOBJECTSTRUCT lpObj, int QuestIndex)
 {
-	if( QuestIndex < 0 || QuestIndex > MAX_QUEST )
+	if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )	// SECURITY FIX (2026-12-02): >= (index 200 read past QuestInfo[200])
 		return 0;
 
 	int index = QuestIndex/4;
@@ -270,7 +270,7 @@ BYTE CQuestInfo::GetQuestStateBYTE(LPOBJECTSTRUCT lpObj, int QuestIndex)
 // failed (StartContext, or 1 if items are missing).
 BYTE CQuestInfo::SetQuestState(LPOBJECTSTRUCT lpObj, int QuestIndex, int State)
 {
-	if( QuestIndex < 0 || QuestIndex > MAX_QUEST )
+	if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )	// SECURITY FIX (2026-12-02): >= (index 200 read past QuestInfo[200])
 		return 0xFF;
 
 	int QuestState = GetQuestState(lpObj, QuestIndex);

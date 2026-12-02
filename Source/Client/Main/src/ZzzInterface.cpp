@@ -7866,7 +7866,7 @@ static char DAT_083111D8[4];        // 0x083111D8
 // in the character button 0x004AECDD-0x004AEDB7, on the C key 0x004B5911-0x004B5B13, on the R key
 // 0x004B6822-0x004B6B0A, and ProtHash584_Lock / Unlock around each skill key written), with
 // CErrorReport_Write "Hash table full!!! - GetIndex" when the table fills. The port reads and writes directly.
-// rand() NOT consumed (pending user decision, as in MoveCharacter): the re-encryption of the
+// rand() NOT consumed (not reproduced, user decision of 2026-12-02, as in MoveCharacter): the re-encryption of the
 // CharacterMachine with the counter returning to 0 spends 0x584 rand() (ProtHash584_Encrypt at 0x004AFD11,
 // the normal case of EVERY step; 0x004AED6D-0x004AEDB7; 0x004B5B13; inlined in the R key, 0x004B6AD7);
 // the inlined re-encryption of gTradeWindow when opening the inventory spends 1 (0x004B65D4); the spend of the

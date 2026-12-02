@@ -843,6 +843,17 @@ extern BOOL gObjBackSpring(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj);
 extern BYTE GetPathPacketDirPos(int px, int py);
 extern int  gObjCalDistance(LPOBJECTSTRUCT lpObj1, LPOBJECTSTRUCT lpObj2);
 
+// SECURITY FIX (2026-12-02): zen is an int with no upper limit, so adding to it (selling, trade, picking
+// up, events) could wrap to a negative value. Every addition goes through this cap.
+#define MAX_ZEN		2000000000
+inline int gObjMoneyAddCapped(int money, __int64 add)
+{
+	__int64 r = (__int64)money + add;
+	if( r > MAX_ZEN ) r = MAX_ZEN;
+	if( r < 0 ) r = 0;
+	return (int)r;
+}
+
 
 extern void gObjTeleportMagicUse(int aIndex, BYTE x, BYTE y);
 extern int  gObjMagicManaUse(LPOBJECTSTRUCT lpObj, CMagicInf *lpMagic);
@@ -897,6 +908,8 @@ extern void gObjCloseSet(int aIndex, int Flag);
 extern BOOL gObjCheckViewport(int aIndex, int x, int y);
 extern BOOL gObjCheckTileArea(int aIndex, int x, int y, int dis);	// 0x00461880
 extern BOOL gObjPositionCheck(LPOBJECTSTRUCT lpObj);
+// SECURITY FIX (2026-12-02): is the character, by its validated position, inside the rectangle (ProtocolMove.cpp)?
+extern BOOL gObjMoveIsInRect(int aIndex, int sx, int sy, int ex, int ey);
 
 //------------------------------------------------------------------------------------
 // 길드..

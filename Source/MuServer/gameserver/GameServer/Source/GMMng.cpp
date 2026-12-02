@@ -701,7 +701,7 @@ int CGMMng::ManagementProc(LPOBJECTSTRUCT lpObj, char* szCmd, int aIndex)
 	
 	case UMCMD_TRADEOPTION :
 		{
-		int op;
+		int op = -1;	// SECURITY FIX (2026-12-02): was uninitialized (any other word used stack garbage)
 		pId = GetTokenString();
 		if( pId != NULL )
 		{

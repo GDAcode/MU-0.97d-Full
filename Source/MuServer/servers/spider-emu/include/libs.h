@@ -15,22 +15,23 @@
 
 //-----------------------------------------------------------------------------------------------------------
 
+// FIX (2026-12-02): plain names; the folders (the output folder and lib/) come from Directory.Build.props.
 #ifdef _DEBUG
-	#pragma comment(lib, "../EMU/Debug/App.lib")
-	#pragma comment(lib, "../EMU/Debug/IOCP.lib")
-	#pragma comment(lib, "../EMU/Debug/WzaTool.lib")
-	#pragma comment(lib, "../EMU/Debug/Log.lib")
-	#pragma comment(lib, "../EMU/Debug/MyTools.lib")
-	#pragma comment(lib, "../EMU/Debug/DataBase.lib")
-	#pragma comment(lib, "../EMU/Debug/libxml2.lib")
+	#pragma comment(lib, "App.lib")
+	#pragma comment(lib, "IOCP.lib")
+	#pragma comment(lib, "WzaTool.lib")
+	#pragma comment(lib, "Log.lib")
+	#pragma comment(lib, "MyTools.lib")
+	#pragma comment(lib, "DataBase.lib")
+	#pragma comment(lib, "libxml2.lib")	// FIX (2026-12-02): import library of libxml2.dll, in lib/ (same for Debug and Release)
 #else
-	#pragma comment(lib, "../EMU/Release/App.lib")
-	#pragma comment(lib, "../EMU/Release/IOCP.lib")
-	#pragma comment(lib, "../EMU/Release/WzaTool.lib")
-	#pragma comment(lib, "../EMU/Release/Log.lib")
-	#pragma comment(lib, "../EMU/Release/MyTools.lib")
-	#pragma comment(lib, "../EMU/Release/DataBase.lib")
-	#pragma comment(lib, "../EMU/Debug/libxml2.lib")
+	#pragma comment(lib, "App.lib")
+	#pragma comment(lib, "IOCP.lib")
+	#pragma comment(lib, "WzaTool.lib")
+	#pragma comment(lib, "Log.lib")
+	#pragma comment(lib, "MyTools.lib")
+	#pragma comment(lib, "DataBase.lib")
+	#pragma comment(lib, "libxml2.lib")	// FIX (2026-12-02): import library of libxml2.dll, in lib/ (same for Debug and Release)
 #endif
 
 //-----------------------------------------------------------------------------------------------------------

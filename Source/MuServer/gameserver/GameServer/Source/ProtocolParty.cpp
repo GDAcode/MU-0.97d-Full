@@ -532,6 +532,14 @@ void CGPartyDelUser(LPPMSG_PARTYDELUSER lpMsg, int aIndex)	// 0x0041FE90
 		return;
 	}
 
+	// SECURITY FIX (2026-12-02): any member could kick another member or break up the party. Only the
+	// leader (slot 0) may remove someone else; the others may only leave themselves.
+	if( gParty.m_PartyS[pnumber].Number[0] != aIndex && usernumber != aIndex )
+	{
+		LogAdd("[Party] [%s][%s] tried to remove another member without being the leader", gObj[aIndex].AccountID, gObj[aIndex].Name);
+		return;
+	}
+
 	count   = gParty.GetCount(pnumber);
 	if( count < 1 ) {
 		LogAdd("%s %d",__FILE__,__LINE__);

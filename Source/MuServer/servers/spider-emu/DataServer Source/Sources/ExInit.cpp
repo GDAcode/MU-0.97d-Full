@@ -62,7 +62,7 @@ void InitExDB()
 	{
 		g_EXDbManager.Clear();
 
-		wsprintf(query, "SELECT G_Mark FROM Guild where G_Name = '%s'", it->second.m_szGuildName);
+		wsprintf(query, "SELECT G_Mark FROM Guild where G_Name = '%s'", SqlQ(it->second.m_szGuildName));
 
 		if (g_EXDbManager.GetAsBinary(query, it->second.m_Mark) == -1)
 		{
@@ -74,7 +74,7 @@ void InitExDB()
 	{
 		g_EXDbManager.Clear();
 
-		wsprintf(query, "SELECT Name FROM GuildMember where G_Name = '%s' ORDER BY G_Level DESC, Name ASC", it->second.m_szGuildName); //AND G_Level IS NULL
+		wsprintf(query, "SELECT Name FROM GuildMember where G_Name = '%s' ORDER BY G_Level DESC, Name ASC", SqlQ(it->second.m_szGuildName)); //AND G_Level IS NULL
 		g_EXDbManager.ExecFormat(query);
 
 		int memberCount = 0;

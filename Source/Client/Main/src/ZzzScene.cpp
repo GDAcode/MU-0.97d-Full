@@ -631,7 +631,7 @@ static char DAT_088A6F80[4];        // 0x088A6F80
 // at 0x00512229, where the port continues. The original SPENDS rand() in those closes when the counter goes back to 0
 // (FUN_004041C0 at 0x0051430E spends 1 at 0x004041E1; the spend of ProtHash584_Release 0x004228A0 and of
 // ProtHash584_Encrypt was not checked here), like the cases documented in ZzzCharacter.cpp: the port's
-// rand() sequence advances less. Whether to reproduce this or not is a pending user decision.
+// rand() sequence advances less. Not reproduced (user decision of 2026-12-02).
 void ControlErrorMessageWindows(void)
 {
     char Text[MAX_GLOBAL_TEXT_STRING];  // [S+0x5194]: the frame has 0x1478 free bytes; 300 = GlobalText
@@ -3958,7 +3958,7 @@ static char DAT_088A6FA8[4];        // 0x088A6FA8
 // (0x0051CAE0-0x0051CCCA), to gShopOpen (0x0051CCCF-0x0051CE26), to gTradeWindow
 // (0x0051CE3F-0x0051CEFA) and, in StartGame, to CharacterAttribute->Level / Class / Skin / Name
 // (0x0051E094-0x0051E569). The port writes directly. The rand() calls that the original SPENDS in those closes, when
-// the counter goes back to 0 (the normal case), are NOT consumed here - pending user decision, as
+// the counter goes back to 0 (the normal case), are NOT consumed here - not reproduced, user decision of 2026-12-02, as
 // in the cases of ZzzCharacter.cpp / ZzzEffectMagicSkill.cpp: ProtHash584_Encrypt called at 0x0051CCCA
 // (0x584 rand()), ProtHash1_Encrypt at 0x0051CE1F (1) and at 0x0051CEFA (1), in the build; and the
 // inlined re-encryption of StartGame (crt_rand at 0x0051E537, 0x584 times), on entering the game.

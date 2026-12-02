@@ -11,6 +11,15 @@
 //-----------------------------------------------------------------------------------------------------------
 
 #define MAX_DB_TEXT_LEN	500
+// SECURITY FIX (2026-12-02): size of the formatted query buffer (was MAX_DB_TEXT_LEN, written by vsprintf
+// with no bound). ExecFormat now refuses a query that does not fit instead of overflowing.
+#define MAX_DB_QUERY_LEN	2048
+
+// SECURITY FIX (2026-12-02): returns s with every ' doubled, for queries built with sprintf / wsprintf before
+// GetAsBinary / SetAsBinary ("... WHERE Name='%s'", SqlQ(szName)). Reads at most nMaxIn characters of s (names
+// arrive as fixed char[10] that may lack the terminator). The result lives in a per-thread ring of buffers,
+// valid until 8 more calls on the same thread.
+const char * SqlQ(const char * s, size_t nMaxIn = 64);
 //-----------------------------------------------------------------------------------------------------------
 
 enum STAFF
@@ -45,7 +54,7 @@ private:
 	std::string	m_strDataBase;
 	std::string	m_strDnsName;
 	// ----
-	char		m_szTemp[MAX_DB_TEXT_LEN];
+	char		m_szTemp[MAX_DB_QUERY_LEN];
 	SQLCHAR		m_szMsg[MAX_DB_TEXT_LEN];
 	SQLCHAR		m_SqlState[MAX_DB_TEXT_LEN];
 	// ----
@@ -76,7 +85,12 @@ public:
 	int			GetIntExec(char * szQuery);
 	float		GetFloatExec(char * szQuery);
 	bool		GetStrExec(char * szQuery, char * buf);
-	int			GetAsBinary(LPSTR lpszStatement, LPBYTE OUT lpszReturnBuffer);
+	// SECURITY FIX (2026-12-02): GetAsBinary did not know the size of the destination and copied whatever the
+	// column held (up to 10000 bytes per chunk, with wrong offsets for more than one chunk). The size is now
+	// required: callers pass an array and the template supplies its size (a pointer does not compile).
+	int			GetAsBinaryN(LPSTR lpszStatement, LPBYTE OUT lpszReturnBuffer, int nBufSize);
+	template <size_t N>
+	int			GetAsBinary(LPSTR lpszStatement, BYTE (&lpszReturnBuffer)[N]) { return GetAsBinaryN(lpszStatement, lpszReturnBuffer, (int)N); }
 	void		SetAsBinary(LPTSTR lpszStatement, LPBYTE lpBinaryBuffer, SQLUINTEGER BinaryBufferSize);
 	// ----
 	SQLRETURN	inline Fetch(){ return SQLFetch(m_hStmt); };
@@ -97,6 +111,7 @@ public:
 			m_SQLErrorCount++;
 			// ----
 			memcpy(m_szTemp, m_szMsg , m_MsgOutLen);
+			m_szTemp[(m_MsgOutLen >= 0 && m_MsgOutLen < MAX_DB_TEXT_LEN) ? m_MsgOutLen : (MAX_DB_TEXT_LEN - 1)] = 0;	// SECURITY FIX (2026-12-02)
 			// ----
 			OnError(m_szTemp);
 		}
@@ -116,6 +131,7 @@ public:
 			m_SQLErrorCount++;
 			// ----
 			memcpy(m_szTemp, m_szMsg , m_MsgOutLen);
+			m_szTemp[(m_MsgOutLen >= 0 && m_MsgOutLen < MAX_DB_TEXT_LEN) ? m_MsgOutLen : (MAX_DB_TEXT_LEN - 1)] = 0;	// SECURITY FIX (2026-12-02)
 			// ----
 			OnError(m_szTemp);
 		}

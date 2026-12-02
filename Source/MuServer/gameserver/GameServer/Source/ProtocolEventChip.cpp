@@ -226,6 +226,11 @@ void GCRegEventChipRecv(LPBYTE aRecv, int aIndex)
 	}
 
 	int Pos = lpMsg->ChipPos + 12;
+	// SECURITY FIX (2026-12-02): ChipPos comes from the packet (0-255); Pos indexed pInventory[76].
+	if( Pos >= MAX_INVENTORY )
+	{
+		return;
+	}
 	CItem * sitem = &lpObj->pInventory[Pos];
 
 	if( !sitem->IsItem() )
@@ -525,7 +530,7 @@ void EGRecvChangeRena(LPBYTE aRecv)
 
 	if( lpMsg->bSUCCESS )
 	{
-		lpObj->Money += lpObj->EventChipCount * 3000;
+		lpObj->Money = gObjMoneyAddCapped(lpObj->Money, (__int64)lpObj->EventChipCount * 3000);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 		GCMoneySend(aIndex, lpObj->Money);
 		LogAddTD("[EventChip] [%s][%s] ChangeRena AddMoney(%d)", lpObj->AccountID, lpObj->Name, lpObj->EventChipCount * 3000);
 	}

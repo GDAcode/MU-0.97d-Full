@@ -1,4 +1,29 @@
 #include "TIOCP.h"
+#include <new>
+
+// SECURITY FIX (2026-12-02): every port of a process (DataServer 55960/55962, ExDB, Ranking, Event) used the
+// same single ODBC connection/statement (g_DbManager) from different worker threads at the same time, so with
+// two GameServers (or a GameServer plus ExDB traffic) queries and results got mixed. Packet handling is now
+// serialized process-wide. Handlers only send through their own manager, so this lock is always taken
+// after the manager lock and never the other way round (no deadlock).
+class CProcessRecvLock
+{
+public:
+	CProcessRecvLock()	{ InitializeCriticalSection(&m_cs); }
+	~CProcessRecvLock()	{ DeleteCriticalSection(&m_cs); }
+	void Lock()			{ EnterCriticalSection(&m_cs); }
+	void Unlock()		{ LeaveCriticalSection(&m_cs); }
+private:
+	CRITICAL_SECTION m_cs;
+};
+static CProcessRecvLock g_ProcessRecvLock;
+
+// SECURITY FIX (2026-12-02): no handler checks the packet size; each one casts the bytes to its struct and
+// reads every field. A short packet made it read past the packet into whatever was left in the receive buffer
+// (older packets, other data). Each packet is now copied into this buffer and followed by zeros, so anything a
+// handler reads beyond the real packet is 0. Only used under g_ProcessRecvLock.
+#define PACKET_COPY_PAD		16384
+static UCHAR g_PacketCopy[65536 + PACKET_COPY_PAD];
 
 //-------------------------------------------------------------------------------------------------------------------------------------------
 // # Made by Leo123[BoR]
@@ -29,7 +54,9 @@ void IOCP::SetDefaultSettings()
 	m_Name[3]		= 'P';
 	// ----
 	m_nPort			= 44405;
-	m_hCmport		= 0;	
+	memset(m_szBindIp, 0, sizeof(m_szBindIp));
+	strcpy(m_szBindIp, "0.0.0.0");
+	m_hCmport		= 0;
 	m_nThreadCount	= 0;
 	m_AddedCount	= 0;
 	m_Listen		= INVALID_SOCKET;
@@ -40,7 +67,7 @@ void IOCP::SetDefaultSettings()
 		m_Server[i].m_Index             = SOCKET_ERROR;
 		m_Server[i].m_Socket            = INVALID_SOCKET;
 		m_Server[i].m_State             = SS_CLOSED;
-		m_Server[i].PerSocketContext	= new _PER_SOCKET_CONTEXT;
+		m_Server[i].PerSocketContext	= NULL;	// SECURITY FIX (2026-12-02): allocated on first use (ListenWorker)
     }
 	// ----
 	m_GSync.Unlock();
@@ -158,7 +185,7 @@ bool IOCP::CreateIOCPSocket()
 	if(m_Listen != SOCKET_ERROR)
 	{
 		ServerAddr.sin_family				= AF_INET;
-		ServerAddr.sin_addr.s_addr			= inet_addr("0.0.0.0");
+		ServerAddr.sin_addr.s_addr			= inet_addr(m_szBindIp);	// SECURITY FIX (2026-12-02): was "0.0.0.0" for every server
 		ServerAddr.sin_port					= htons(m_nPort);
 		// ----
 		if(bind(m_Listen , (sockaddr*)&ServerAddr, 16) == SOCKET_ERROR)
@@ -173,7 +200,7 @@ bool IOCP::CreateIOCPSocket()
 			}
 			else
 			{
-				OnMessage("[%s][CreateIOCPSocket] :: CreateListenSocket() Socket listen created port %d", m_Name, m_nPort);
+				OnMessage("[%s][CreateIOCPSocket] :: CreateListenSocket() Socket listen created %s port %d", m_Name, m_szBindIp, m_nPort);
 				// ----
 				bReturn = true;
 			}
@@ -212,7 +239,13 @@ bool IOCP::Initialize(UINT NumberOfThreads)
 	{
 		OnError("[%s][Initialize] :: CreateIOCPSocket() fail", m_Name);
 		// ----
-		bReturn = false;
+		// SECURITY FIX (2026-12-02): when the port could not be opened (e.g. already in use by another
+		// instance), the accept threads were started anyway on an invalid socket and spun forever, writing
+		// "WSAAccept() failed with error 10022" to the log hundreds of thousands of times per minute.
+		// Stop here instead.
+		m_GSync.Unlock();
+		// ----
+		return false;
 	}
 	// ----
 	if(CreateIOCPListenWorker(NumberOfThreads) == false)
@@ -273,6 +306,11 @@ bool IOCP::RecvDataParse(_PER_IO_CONTEXT * lpIOContext, int uIndex)
 			// ----
 			break;
 		}
+		// SECURITY FIX (2026-12-02): a packet must at least hold its own header (C1/C3: 3 bytes, C2/C4: 4 bytes).
+		if(size < (((xcode == 0xC2) || (xcode == 0xC4)) ? 4 : 3))
+		{
+			size = 0;
+		}
 		if(size <= 0)
 		{
 			OnError("[%s][RecvDataParse] :: (RecvDataParse)  size %d", m_Name, size);
@@ -284,7 +322,11 @@ bool IOCP::RecvDataParse(_PER_IO_CONTEXT * lpIOContext, int uIndex)
 		// ----
 		if(size <= lpIOContext->nSentBytes)
 		{
-			OnRecv(uIndex, headcode, &recvbuf[lOfs], size);
+			g_ProcessRecvLock.Lock();
+			memcpy(g_PacketCopy, &recvbuf[lOfs], size);
+			memset(&g_PacketCopy[size], 0, PACKET_COPY_PAD);
+			OnRecv(uIndex, headcode, g_PacketCopy, size);
+			g_ProcessRecvLock.Unlock();
 			// ----
 			lOfs					+= size;
 			lpIOContext->nSentBytes	-= size;
@@ -326,14 +368,20 @@ bool IOCP::DataSend(int aIndex, UCHAR * lpMsg, DWORD dwSize)
 {
 	ULONG SendBytes	= NULL;
 	// ----
+	// SECURITY FIX (2026-12-02): bounds check before indexing m_Server, and >= instead of >.
+	if((aIndex < 0) || (aIndex >= MAX_OBJECT))
+	{
+		OnError("[%s][DataSend] :: (DataSend) Index(%d) %x %x %x ", m_Name, dwSize, lpMsg[0], lpMsg[1], lpMsg[2]);
+		// ----
+		return false;
+	}
+	// ----
 	_OBJECT * lpObj	= & m_Server[aIndex];
 	// ----
 	LPPERSOCKET		= lpObj->PerSocketContext;
 	// ----
-	if((aIndex < 0) || (aIndex > MAX_OBJECT))
+	if(lpPerSocketContext == NULL)
 	{
-		OnError("[%s][DataSend] :: (DataSend) Index(%d) %x %x %x ", m_Name, dwSize, lpMsg[0], lpMsg[1], lpMsg[2]);
-		// ----
 		return false;
 	}
 	// ----
@@ -691,7 +739,7 @@ int IOCP::ServerSerachByIP(char * Ip)
 	{
 		_OBJECT * lpObj = & m_Server[i];
 		// ----
-		if(lpObj->m_State = SS_CLOSED)
+		if(lpObj->m_State == SS_CLOSED)	// SECURITY FIX (2026-12-02): was "=" (assignment)
 		{
 			continue;
 		}
@@ -736,7 +784,17 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 			// ----
 			if(AcceptSocket == SOCKET_ERROR)
 			{
-				lpThis->OnError("[%s] :: WSAAccept() failed with error %d", lpThis->m_Name, WSAGetLastError());
+				int iAcceptError = WSAGetLastError();
+				// ----
+				lpThis->OnError("[%s] :: WSAAccept() failed with error %d", lpThis->m_Name, iAcceptError);
+				// ----
+				// SECURITY FIX (2026-12-02): an invalid or closed listen socket made this loop spin and flood the
+				// log. Leave the thread in that case, and never retry faster than every 10 ms otherwise.
+				if(iAcceptError == WSAEINVAL || iAcceptError == WSAENOTSOCK)
+				{
+					break;
+				}
+				Sleep(10);
 				// ----
 				continue;
 			}
@@ -764,6 +822,24 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 				closesocket(AcceptSocket);
 				// ----
 				continue;
+			}
+			// ----
+			// SECURITY FIX (2026-12-02): the per-socket buffers are allocated the first time a slot is used and
+			// kept for later connections on the same slot (completions may still reference them).
+			if(lpThis->m_Server[ClientIndex].PerSocketContext == NULL)
+			{
+				lpThis->m_Server[ClientIndex].PerSocketContext = new (std::nothrow) _PER_SOCKET_CONTEXT;
+				// ----
+				if(lpThis->m_Server[ClientIndex].PerSocketContext == NULL)
+				{
+					lpThis->OnError("[%s] :: out of memory for slot %d", lpThis->m_Name, ClientIndex);
+					// ----
+					closesocket(AcceptSocket);
+					// ----
+					continue;
+				}
+				// ----
+				lpThis->m_Server[ClientIndex].PerSocketContext->dwIOCount = 0;
 			}
 			// ----
 			if(lpThis->UpdateIOCompletionPort(AcceptSocket, ClientIndex) == false)
@@ -949,6 +1025,10 @@ DWORD IOCP::RecvWorker(LPVOID Param)
 			if(lpThis->RecvDataParse(lpIOContext, lpPerSocketContext->nIndex ) == false)
 			{
 				lpThis->OnError("[%s] :: Socket Header error %d, %d", lpThis->m_Name, WSAGetLastError(), lpPerSocketContext->nIndex);
+				// SECURITY FIX (2026-12-02): a malformed packet left the connection with no pending receive and
+				// never closed it, so the slot stayed taken forever (20 bad packets locked the server). Close it:
+				// nothing is pending on this socket any more, so the slot is freed here.
+				lpThis->CloseClient(lpPerSocketContext, 0);
 				lpThis->m_GSync.Unlock();
 				// ----
 				continue;

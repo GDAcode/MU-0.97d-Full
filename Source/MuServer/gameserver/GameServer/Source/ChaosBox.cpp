@@ -52,7 +52,8 @@ BOOL ChaosBoxInit(LPOBJECTSTRUCT lpObj)
 	lpObj->pChaosBoxMap = new BYTE [MAX_CHAOSBOXSIZE];
 	if( lpObj->pChaosBoxMap == NULL )
 	{
-		delete lpObj->pChaosBox;
+		delete [] lpObj->pChaosBox;	// SECURITY FIX (2026-12-02): allocated with new[], was freed with delete
+		lpObj->pChaosBox = NULL;
 		return FALSE;
 	}
 	for( n=0; n<MAX_CHAOSBOXSIZE; n++)

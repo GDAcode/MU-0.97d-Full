@@ -270,7 +270,7 @@ void GDGuildCreateSend(int aIndex, SDHP_GUILDCREATE * aRecv)
 									//g_EXDbManager.Fetch();
 									g_EXDbManager.Clear();
 									char szMsg[256];
-									wsprintf(szMsg, "UPDATE Guild SET G_Mark=? WHERE G_Name='%s'", szGuild);
+									wsprintf(szMsg, "UPDATE Guild SET G_Mark=? WHERE G_Name='%s'", SqlQ(szGuild));
 									g_EXDbManager.SetAsBinary(szMsg, aRecv->Mark, sizeof(aRecv->Mark));
 									g_EXDbManager.Fetch();
 								}
@@ -371,7 +371,9 @@ void GDGuildCreateSend(int aIndex, SDHP_GUILDCREATE * aRecv)
 
 void GDGuildDestroyRecv(int aIndex, SDHP_GUILDDESTROY * aRecv)
 {
-	SDHP_GUILDDESTROY_RESULT pResult;
+	// SECURITY FIX (2026-12-02): pResult was not initialized, so "Result != 3" below read stack garbage and the
+	// guild deletion could be skipped (or a garbage result sent) at random.
+	SDHP_GUILDDESTROY_RESULT pResult = {0};
 	
 	pResult.h.set(0x31, sizeof(pResult));
 	memcpy(pResult.GuildName, aRecv->GuildName, 8);
@@ -383,7 +385,8 @@ void GDGuildDestroyRecv(int aIndex, SDHP_GUILDDESTROY * aRecv)
 	pResult.NumberH = aRecv->NumberH;
 	pResult.NumberL = aRecv->NumberL;
 	pResult.Flag = 0;	
-	#pragma message(" [WARNING] !!! : pResult.Flag is Set 1 when is on Server")
+	// Flag is set per GameServer below: 1 for the server that asked, 0 for the others. (FIX 2026-12-02: was a
+	// #pragma message warning on every build.)
 	
 
 	if(lstrlen(szGuildMaster) < 4)
@@ -431,7 +434,7 @@ pResult.Result = 3;
 			pResult.Result = 4;
 		}
 	}
-#pragma message(" [ERROR] !!! : Still Lacking the Other Removal for Union and Rival")
+// (2026-12-02) Unions and rivals (and Castle Siege) do not exist in 0.97d: there is nothing else to remove.
 	*/
 
 	
@@ -513,7 +516,7 @@ void GDGuildMemberAdd(int aIndex, SDHP_GUILDMEMBERADD * aRecv)
 		}
 	}
 
-	// #pragma message(" [ERROR] !!! : Lacking this Procedure")
+	// (2026-12-02) The member is in the table and in memory; the result goes to every GameServer below.
 	pResult.Result = 1;
 
 	// Send Data to All Servers
@@ -854,9 +857,16 @@ void GDGuildNoticeSave(int aIndex, SDHP_GUILDNOTICE * aRecv)
 
 	char szMsg[256];
 
-	if (SQLSyntexCheck(aRecv->szGuildNotice, true) != FALSE)
+	// SECURITY FIX (2026-12-02): the notice (char[60]) and the guild name (char[8]) arrive without a guaranteed
+	// terminator; work on terminated copies so the checks and the query never read past the packet.
+	char szNotice[sizeof(aRecv->szGuildNotice) + 1]	= {0};
+	char szGuildName[sizeof(aRecv->GuildName) + 1]	= {0};
+	memcpy(szNotice, aRecv->szGuildNotice, sizeof(aRecv->szGuildNotice));
+	memcpy(szGuildName, aRecv->GuildName, sizeof(aRecv->GuildName));
+
+	if (SQLSyntexCheck(szNotice, true) != FALSE)
 	{
-		g_EXDbManager.ExecFormat("UPDATE Guild SET G_Notice='%s' WHERE G_Name='%s'", aRecv->szGuildNotice, aRecv->GuildName);
+		g_EXDbManager.ExecFormat("UPDATE Guild SET G_Notice='%s' WHERE G_Name='%s'", szNotice, szGuildName);
 	}
 	else
 	{

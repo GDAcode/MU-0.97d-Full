@@ -16,7 +16,10 @@
 //---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #define WSA_VERSION				0x22
-#define MAX_OBJECT				20
+// SECURITY FIX (2026-12-02): 20 slots let 20 idle or broken connections lock every player out of the
+// ConnectServer. The per-socket buffers (~400 KB each) are now allocated only when a slot is first used,
+// so a larger limit costs memory only for connections that really happen.
+#define MAX_OBJECT				400
 #define MAX_EXSENDBUF_SIZE		7024
 #define MAX_IO_BUFFER_SIZE		100000
 #define MAX_IO_THREAD_HANDLES	16
@@ -88,6 +91,7 @@ private:
 	SOCKET				m_Listen;
 	// ----
 	UINT				m_nPort;
+	char				m_szBindIp[16];	// SECURITY FIX (2026-12-02): listen address (default 0.0.0.0)
 	char				m_Name[30];
 	UINT				m_AddedCount;
 	bool				m_IsOneIpPerCon;
@@ -131,6 +135,9 @@ private:
 	DWAPI	RecvWorker(LPVOID Param);
 public:
 	void inline		setPort(UINT Port){m_nPort = Port;};
+	// SECURITY FIX (2026-12-02): internal servers (DataServer, JoinServer, ExDB, Ranking, Event) listen on
+	// 127.0.0.1 by default; only the ConnectServer stays on 0.0.0.0. NULL or empty keeps the current value.
+	void inline		setBindIp(const char * Ip){if(Ip != NULL && Ip[0] != 0){memset(m_szBindIp,0,sizeof(m_szBindIp));strncpy(m_szBindIp,Ip,sizeof(m_szBindIp)-1);}};
 	void inline		setIsOneConPerIP(bool status){m_IsOneIpPerCon = status;};
 	void inline		setName(char * Name){memset(m_Name,0,sizeof(m_Name));memcpy(m_Name,Name,sizeof(m_Name));};
 	SOCKET inline	getSocket(int aIndex){return m_Server[aIndex].m_Socket;};

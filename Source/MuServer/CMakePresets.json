@@ -8,10 +8,19 @@
       "generator": "Visual Studio 17 2022",
       "architecture": "Win32",
       "binaryDir": "${sourceDir}/build/vs2022-win32"
+    },
+    {
+      "name": "vs2026-win32",
+      "displayName": "Visual Studio 2026, Win32",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/vs2026-win32"
     }
   ],
   "buildPresets": [
     { "name": "release", "displayName": "Release", "configurePreset": "vs2022-win32", "configuration": "Release" },
-    { "name": "debug", "displayName": "Debug", "configurePreset": "vs2022-win32", "configuration": "Debug" }
+    { "name": "debug", "displayName": "Debug", "configurePreset": "vs2022-win32", "configuration": "Debug" },
+    { "name": "release-vs2026", "displayName": "Release (VS 2026)", "configurePreset": "vs2026-win32", "configuration": "Release" },
+    { "name": "debug-vs2026", "displayName": "Debug (VS 2026)", "configurePreset": "vs2026-win32", "configuration": "Debug" }
   ]
 }

@@ -1706,7 +1706,10 @@ extern void MsgSendV2(LPOBJECTSTRUCT lpObj, LPBYTE Msg, int size);
 extern void GCCheckMainExeKeySend(int aIndex);
 
 extern void GCResultSend(int aIndex, BYTE headcode, BYTE result);
-extern void RecvPositionSetProc(LPPMSG_POSISTION_SET lpMove, int aIndex);
+extern BOOL RecvPositionSetProc(LPPMSG_POSISTION_SET lpMove, int aIndex);
+// SECURITY FIX (2026-12-02): 0x10 and 0x11 from the client go through these (ProtocolMove.cpp).
+extern void CGMoveRecv(LPPMSG_MOVE lpMove, int aIndex, int aLen);
+extern void CGPositionSetRecv(LPPMSG_POSISTION_SET lpMove, int aIndex);
 extern void CGActionRecv(LPPMSG_ACTION lpMsg, int aIndex);
 extern void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt=0, int serial=-1);
 extern void SCPJoinResultSend( int aIndex, BYTE result );

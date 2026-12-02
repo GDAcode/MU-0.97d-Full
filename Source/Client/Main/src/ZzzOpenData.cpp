@@ -3330,7 +3330,7 @@ void OpenMacro(char* FileName)
 // DELIBERATE DEVIATION (memory protection): the key loop is wrapped by the
 // CharacterMachine lock in g_ProtHash (0x0050A6C8-0x0050A755 opens; 0x0050A796-0x0050A7E0 closes). Here the
 // access is direct. rand() not consumed: the closing, with the counter going back to 0 (the normal case),
-// re-encrypts the struct with ProtHash584_Encrypt (0x584 rand(); pending user decision, as in
+// re-encrypts the struct with ProtHash584_Encrypt (0x584 rand(); not reproduced, user decision of 2026-12-02, as in
 // ZzzCharacter.cpp).
 void SaveOptions(void)
 {

@@ -165,7 +165,8 @@ BOOL DataEncryptCheck(int aIndex, BYTE protoNum, BOOL Encrypt)
 	return TRUE;
 }
 
-//----------------------------------------------------------------------------
+// SECURITY FIX (2026-12-02): position spoofing is checked in ProtocolMove.cpp (CGMoveRecv, CGPositionSetRecv).
+
 void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt, int serial)
 {
 /*	if( aRecv[0] == 0xC1 )
@@ -272,6 +273,21 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 	else
 	{
 		LPOBJECTSTRUCT lpObj = (LPOBJECTSTRUCT)&gObj[aIndex];
+		// SECURITY FIX (2026-12-02): the "in game" check below was commented out, so game packets (trade,
+		// items, guild, warehouse...) ran on the character select screen with no character loaded. Only the
+		// keep-alive (0x0E), main.exe check (0x03), ping (0x71) and packet checksum (0x72) may arrive before
+		// the character is in game. Also drop packets shorter than a header.
+		if( aLen < 3 )
+		{
+			return;
+		}
+		if( gObjIsGamePlaing(lpObj) == FALSE )
+		{
+			if( protoNum != 0x0E && protoNum != 0x03 && protoNum != 0x71 && protoNum != 0x72 )
+			{
+				return;
+			}
+		}
 		/*if( gObjIsGamePlaing(lpObj) == FALSE ) 
 		{
 			if( protoNum != 0x0E )
@@ -302,10 +318,12 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 			CGLiveClient((LPPMSG_CLIENTTIME)aRecv, aIndex);
 			break;
 		case 0x10 :
-			PMoveProc((LPPMSG_MOVE)aRecv, aIndex);
+			// SECURITY FIX (2026-12-02): the position and the path are validated (ProtocolMove.cpp).
+			CGMoveRecv((LPPMSG_MOVE)aRecv, aIndex, aLen);
 			break;
 		case 0x11 :
-			RecvPositionSetProc((LPPMSG_POSISTION_SET)aRecv,aIndex);
+			// SECURITY FIX (2026-12-02): the position is validated (ProtocolMove.cpp).
+			CGPositionSetRecv((LPPMSG_POSISTION_SET)aRecv,aIndex);
 			break;
 		case 0x15 :
 			CGAttack((LPPMSG_ATTACK)aRecv, aIndex);

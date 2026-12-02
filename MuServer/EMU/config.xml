@@ -8,12 +8,16 @@
 	</DataBase>
 	<DataServer>
 		<WriteLog>true</WriteLog>
+		<!-- Internal ports (DataServer, ExDB, Ranking, Event): only the GameServer connects. 127.0.0.1 = this PC only. -->
+		<BindIp>127.0.0.1</BindIp>
 		<PortStart>55960</PortStart>
 		<PortCount>2</PortCount>
 		<ThreadsCount>2</ThreadsCount>
 	</DataServer>
 	<JoinServer>
 		<WriteLog>true</WriteLog>
+		<!-- Internal: only the GameServer connects. 127.0.0.1 = this PC only. -->
+		<BindIp>127.0.0.1</BindIp>
 		<Port>44470</Port>
 		<MD5>false</MD5>
 		<ThreadsCount>2</ThreadsCount>
@@ -22,6 +26,8 @@
 		<WriteLog>false</WriteLog>
 		<Port>44405</Port>
 		<UDPPort>55557</UDPPort>
+		<!-- Load reports from the GameServer (UDP). 127.0.0.1 = GameServer on this PC; use the LAN address if it runs elsewhere. -->
+		<UDPBindIp>127.0.0.1</UDPBindIp>
 		<IdleTime>30</IdleTime>
 		<ServersGroup>
 			<Server Code="0" Ip="127.0.0.1" Port="55901" Show="true" />

@@ -2609,7 +2609,7 @@ int CBloodCastle::CalcSendRewardZEN (int iIndex, int iZEN)
 	if (gObj[iIndex].Connected < 3)
 		return 0;
 
-	gObj[iIndex].Money += iZEN;
+	gObj[iIndex].Money = gObjMoneyAddCapped(gObj[iIndex].Money, iZEN);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 
 	iRET_ZEN = iZEN;
 

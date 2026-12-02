@@ -74,7 +74,7 @@ void ServerListReq(int aIndex)
 	{
 		CSServerListSend(aIndex);
 	}
-	else g_ServerManager.ServerDel(aIndex);
+	else g_ServerManager.CloseClient(aIndex);	// SECURITY FIX (2026-12-02): was ServerDel, which freed the slot but left the socket open
 }
 //-----------------------------------------------------------------------------------------------------------
 //#define PMHC_BYTE				0xC1
@@ -146,7 +146,7 @@ void ServerListReq97(int aIndex)
 	}
 	else
 	{
-		g_ServerManager.ServerDel(aIndex);
+		g_ServerManager.CloseClient(aIndex);	// SECURITY FIX (2026-12-02): was ServerDel, which freed the slot but left the socket open
 	}
 }
 //-----------------------------------------------------------------------------------------------------------
@@ -169,7 +169,9 @@ void CSServerListSend97(int aIndex)
 		{
 			_SERVER * lpServer = &lpGroup->Server[n];
 			Percent = g_UDPServerManager.getPercentByServerCode(lpServer->ServerCode);
-			if ((lpServer->Status) && (Percent != -1))
+			// SECURITY FIX (2026-12-02): getPercentByServerCode returns a BYTE, so "not reported" (-1) arrives as 255
+			// and "!= -1" was always true: servers that never reported (e.g. 55903, never started) were listed.
+			if ((lpServer->Status) && (Percent != 0xFF))
 			{
 				memcpy(&ServerList[Count * 4 + 6], &lpServer->ServerCode, 2);
 				ServerList[Count * 4 + 8] = Percent;
@@ -189,7 +191,7 @@ void CSServerListSend97(int aIndex)
 	else
 	{
 		g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][CSServerListSend] :: No active server!");
-		g_ServerManager.ServerDel(aIndex);
+		g_ServerManager.CloseClient(aIndex);	// SECURITY FIX (2026-12-02): was ServerDel, which freed the slot but left the socket open
 	}
 	delete[] ServerList;
 }
@@ -241,7 +243,7 @@ void CSServerListSend(int aIndex)
 	else
 	{
 		g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][CSServerListSend] :: No active server!");
-		g_ServerManager.ServerDel(aIndex);
+		g_ServerManager.CloseClient(aIndex);	// SECURITY FIX (2026-12-02): was ServerDel, which freed the slot but left the socket open
 	}
 	// ----
 	delete[] ServerList;
@@ -290,7 +292,7 @@ void CSServerListSend(int aIndex)
 	else
 	{
 	g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][CSServerListSend] :: No active server!");
-	g_ServerManager.ServerDel(aIndex);
+	g_ServerManager.CloseClient(aIndex);	// SECURITY FIX (2026-12-02): was ServerDel, which freed the slot but left the socket open
 	}*/
 }
 //-----------------------------------------------------------------------------------------------------------

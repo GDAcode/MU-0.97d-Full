@@ -1336,23 +1336,11 @@ BOOL gObjSetCharacter(BYTE *lpdata, int aIndex)
 		LogAddC(LOGC_RED,lMsg.Get(501), lpObj->AccountID, lpObj->Name);
 		cManager.ManagerAdd(lpObj->Name, lpObj->m_Index);
 	}
-	else if( strcmp(lpObj->Name, "Webzen" ) == 0 )
-	{
-		lpObj->Authority     = AUTHORITY_ADMIN;
-		cManager.ManagerAdd(lpObj->Name, lpObj->m_Index);
-	}
-	else if( strstr( lpObj->Name, "webzen") != NULL)
-	{
-		lpObj->Authority = AUTHORITY_ADMIN;
-		LogAddC(LOGC_RED,lMsg.Get(501), lpObj->AccountID, lpObj->Name);
-		cManager.ManagerAdd(lpObj->Name, lpObj->m_Index);
-	}
-	else if( strstr( lpObj->Name, "Webzen") != NULL)
-	{
-		lpObj->Authority = AUTHORITY_ADMIN;
-		LogAddC(LOGC_RED,lMsg.Get(501), lpObj->AccountID, lpObj->Name);
-		cManager.ManagerAdd(lpObj->Name, lpObj->m_Index);
-	}
+	// SECURITY FIX (2026-12-02): the original also made administrator any character whose name was or contained
+	// "Webzen" / "webzen". The only name filter is the client's FilterName.bmd, so any player could create such a
+	// character and get every GM command. Administrators now come only from the CtlCode bit stored in the
+	// database (ZoneEditor: Characters > GM). Original branches:
+	//   else if( strcmp(lpObj->Name, "Webzen") == 0 ) / strstr(Name, "webzen") / strstr(Name, "Webzen") -> AUTHORITY_ADMIN
 	else lpObj->Authority = AUTHORITY_USER;
 	
 	// 0.96.40: the penalty starts at 0 and carries the account item block (8)

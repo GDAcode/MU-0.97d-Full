@@ -192,14 +192,17 @@ Source of the three tools: `Source/MuServer/tools/editor`, `tools/zonetool` and 
 
 ## 5. Build from source
 
-Visual Studio 2022 with "Desktop development with C++" (MFC not needed).
+Visual Studio 2022 or 2026 with "Desktop development with C++" (MFC not needed).
 
-GameServer (CMake comes with VS2022), from `Source/MuServer/`:
+GameServer (CMake comes with Visual Studio), from `Source/MuServer/`:
 
 ```
 cmake --preset vs2022-win32
 cmake --build --preset release
 ```
+
+With Visual Studio 2026 use `--preset vs2026-win32` and `--preset release-vs2026` (output in
+`build/vs2026-win32/Release/`).
 
 Output: `Source/MuServer/build/vs2022-win32/Release/GameServer.exe` (copy `mumsg.dll` next to it, or use the
 one in `MuServer/GameServer`).
@@ -214,13 +217,18 @@ cmake --build build/editor --config Release
 (use `tools/zonetool` and `build/zonetool` for ZoneTool, `tools/checksum` and `build/checksum` for
 CheckSumGen). Output: `build/editor/Release/ZoneEditor.exe`; copy it to `MuServer/tools/`.
 
-EMU, from a "Developer Command Prompt for VS 2022" in `Source/MuServer/`:
+EMU, from a "Developer Command Prompt" of Visual Studio in `Source/MuServer/` (or open
+`servers\spider-emu\EMU\EMU_tres.slnf` in Visual Studio). The projects use the installed toolset and
+Windows SDK 10; `servers/spider-emu/Directory.Build.props` gives them the include and lib folders:
 
 ```
-msbuild servers\spider-emu\EMU\EMU_tres.slnf -m -p:Configuration=Release -p:Platform=Win32 ^
-  -p:PlatformToolset=v143 -p:WindowsTargetPlatformVersion=10.0 ^
-  -p:ForceImportBeforeCppTargets=%CD%\servers\emu-build\emu-vs2022.props
+msbuild servers\spider-emu\EMU\EMU_tres.slnf -m -p:Configuration=Release -p:Platform=Win32
 ```
 
-Output: `Source/MuServer/build/emu/EMU/Release/` (ConnectServer.exe, DataServer.exe, JoinServer.exe). They
-need `iconv.dll`, `libxml2.dll`, `zlib1.dll` and `config.xml` next to them (see `MuServer/EMU`).
+Output: `Source/MuServer/servers/spider-emu/EMU/Release/` (ConnectServer.exe, DataServer.exe, JoinServer.exe). They
+need `iconv.dll`, `libxml2.dll`, `zlib1.dll` and `config.xml` next to them (see `MuServer/EMU`). To keep the
+output out of the sources, add `-p:ForceImportBeforeCppTargets=%CD%\servers\emu-build\emu-vs2022.props`:
+it then goes to `Source/MuServer/build/emu/EMU/Release/`.
+
+The old ExDB, EventServer and RankingServer projects (now inside the DataServer) and the VS 2008
+GameServer project are kept in `Source/MuServer/_obsoleto/`, out of the build.

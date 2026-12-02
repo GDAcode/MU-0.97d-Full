@@ -196,13 +196,13 @@ BYTE gObjTradeInventoryMove(LPOBJECTSTRUCT lpObj, BYTE source, BYTE target)
 {
 	int iwidth, iheight;
 
-	if( source > MAX_TRADEITEM )
+	if( source >= MAX_TRADEITEM ) // SECURITY FIX (2026-12-02): >= (was >, one past the array)
 	{
 		LogAdd("error : %s %d", __FILE__, __LINE__);
 		return 0xFF;
 	}
 	
-	if( target > MAX_INVENTORY )
+	if( target >= MAX_INVENTORY ) // SECURITY FIX (2026-12-02): >= (was >, one past the array)
 	{
 		LogAdd("error : %s %d", __FILE__, __LINE__);
 		return 0xFF;
@@ -262,7 +262,7 @@ BYTE gObjInventoryTradeMove(LPOBJECTSTRUCT lpObj, BYTE source, BYTE target)
 	int h, w;
 	int iwidth, iheight;
 
-	if( source > MAX_INVENTORY )
+	if( source >= MAX_INVENTORY ) // SECURITY FIX (2026-12-02): >= (was >, one past the array)
 	{
 		LogAdd("error : %s %d", __FILE__, __LINE__);
 		return 0xFF;
@@ -348,9 +348,14 @@ BYTE gObjTradeTradeMove(LPOBJECTSTRUCT lpObj, BYTE source, BYTE target)
 
 	BYTE	TempTradeMap[4*8];				// 교환창 체크용 버퍼
 
-	if( source > MAX_TRADEITEM )
+	if( source >= MAX_TRADEITEM ) // SECURITY FIX (2026-12-02): >= (was >, one past the array)
 	{
 		LogAdd("error : %s %d", __FILE__, __LINE__);
+		return 0xFF;
+	}
+	// SECURITY FIX (2026-12-02): target was used in Trade[target] without a bounds check.
+	if( target >= MAX_TRADEITEM )
+	{
 		return 0xFF;
 	}
 	if( source == target ) 
@@ -760,8 +765,8 @@ void gObjTradeOkButton(int aIndex)
 		if( gObj[aIndex].Money < 0 ) gObj[aIndex].Money = 0;
 		gObj[number].Money -= gObj[number].TradeMoney;
 		if( gObj[number].Money < 0 ) gObj[number].Money = 0;
-		gObj[aIndex].Money += gObj[number].TradeMoney;
-		gObj[number].Money += gObj[aIndex].TradeMoney;
+		gObj[aIndex].Money = gObjMoneyAddCapped(gObj[aIndex].Money, gObj[number].TradeMoney);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
+		gObj[number].Money = gObjMoneyAddCapped(gObj[number].Money, gObj[aIndex].TradeMoney);
 		LogAddTD(lMsg.Get(540), gObj[aIndex].AccountID,gObj[aIndex].Name, gObj[number].AccountID, gObj[number].Name, gObj[aIndex].TradeMoney, gObj[number].TradeMoney);
 		GJSetCharacterInfo(&gObj[aIndex], aIndex);
 		GJSetCharacterInfo(&gObj[number], number);

@@ -81,6 +81,10 @@ bool InitIOCP()
 		g_UseMD5	= xmlConfig.GetBool("MD5");
 		// ----
 		g_ServerManager.setPort(xmlConfig.GetInt("Port"));
+		// SECURITY FIX (2026-12-02): the JoinServer is internal (only the GameServer connects), so it listens on
+		// 127.0.0.1 unless <JoinServer><BindIp> says otherwise. On 0.0.0.0 anyone could brute-force passwords.
+		const char * szCfgBindIp = xmlConfig.GetStr("BindIp");
+		g_ServerManager.setBindIp((szCfgBindIp != NULL && szCfgBindIp[0] != 0) ? szCfgBindIp : "127.0.0.1");
 		if(g_ServerManager.Initialize(xmlConfig.GetInt("ThreadsCount")) == true)
 		{
 			g_Log.LogAdd(g_Colors.Black(), "[GEnteryPoint][InitIOCP] :: Initialized IOCP System.");

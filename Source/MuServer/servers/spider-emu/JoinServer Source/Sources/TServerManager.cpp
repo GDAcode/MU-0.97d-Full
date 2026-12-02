@@ -1,4 +1,5 @@
 #include "GInclude.h"
+#include <ctype.h>
 #include "TServerManager.h"
 #include "TDbManager.h"
 #include "Main.h"
@@ -286,7 +287,7 @@ bool CServerManager::CheckUser(const char * szAccountID)
 		{
 			g_DbManager.GetStr("memb___id", AccountID);
 			// ----
-			if(strcmp(AccountID, szAccountID) == 0) // point here
+			if(_stricmp(AccountID, szAccountID) == 0) // point here - SECURITY FIX (2026-12-02): SQL Server compares ids without case; strcmp let "TEST" log in while "test" was online
 			{
 				isOnline = g_DbManager.GetInt("ConnectStat");
 				// ----
@@ -343,11 +344,12 @@ int CServerManager::GetUserIndexByID(const char * szAccountID)
 	{
 		tagUSER_DATA * lpUser = & m_UserObj[i];
 		// ----
-		if(lpUser->m_szAccountID[0] == szAccountID[0])
+		// SECURITY FIX (2026-12-02): case-insensitive, like the database (was strcmp and exact first letters).
+		if(tolower((unsigned char)lpUser->m_szAccountID[0]) == tolower((unsigned char)szAccountID[0]))
 		{
-			if(lpUser->m_szAccountID[1] == szAccountID[1])
+			if(tolower((unsigned char)lpUser->m_szAccountID[1]) == tolower((unsigned char)szAccountID[1]))
 			{
-				if(strcmp(lpUser->m_szAccountID, szAccountID) == 0)
+				if(_stricmp(lpUser->m_szAccountID, szAccountID) == 0)
 				{
 					iReturn = i;
 					break;
