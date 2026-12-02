@@ -2416,6 +2416,16 @@ void MoveCharacter(CHARACTER* c, OBJECT* o)
             }
             else if (o->CurrentAction < 13 || (o->CurrentAction >= 34 && o->CurrentAction <= 130))
             {
+#ifdef CUSTOM_FIX_ATTACK_FRAME_SKIP
+                // CUSTOM (CUSTOM_FIX_ATTACK_FRAME_SKIP): MoveCharacter 0x00448940, before the SetPlayerStop of the
+                // ended action - the attack / spell action ended with the strike still pending: the animation
+                // jumped over the frame that AttackStage waits for. Fire it now (see src/Custom/Custom.h).
+                if (c->AttackTime > 0 && c->AttackTime < 15 && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
+                    (c->Skill < 0x2B || c->Skill > 0x37))
+                {
+                    c->AttackTime = 15;
+                }
+#endif
                 SetPlayerStop(c);
             }
         }
