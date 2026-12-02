@@ -63,3 +63,18 @@
 //   - needs CUSTOM_FIX_INACTIVE_WINDOW_GRAB: without it the inactive branch of the WinMain loop pulls the
 //     hidden window back.
 #define CUSTOM_TRAY_MODE
+
+// Attack / spell that never lands with high agility.
+//   - AttackStage (0x00447AD0, default case): the strike of a normal attack or spell (the effect, and with
+//     it the damage packets) fires when the action reaches AnimationFrame >= 5; otherwise only when AttackTime
+//     counts 15 ticks (600 ms). SetAttackSpeed (0x00443000) has no cap: with high Dexterity (32767 ->
+//     MagicSpeed 2184 on the wizard) the action advances ~4.6 frames per 40 ms tick, goes from below 5 straight
+//     past its end and the hero is back to idle before AttackStage sees frame 5. Holding the button, each new
+//     cast resets AttackTime to 1, so nothing comes out until the button is released. Original behavior.
+//   - the fix, in MoveCharacter (0x00448940) where the ended action goes to SetPlayerStop: if an attack / spell action
+//     (0x22..0x5B) ended with the strike still pending, AttackTime goes to 15 and the strike fires on that
+//     tick. Only for the skills of the default case of AttackStage (outside 0x2B..0x37, which time their
+//     own effects). The animation keeps the real speed.
+//   - at that speed the client sends one C1 1E every ~80 ms: the GS 0.96.40 only accepts it with
+//     IsIgnorePacketHackDetect = 0 and IsKickDetecHackCountLimit = 0 in commonserver.cfg (its floor is 200 ms).
+#define CUSTOM_FIX_ATTACK_FRAME_SKIP

@@ -55,7 +55,11 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
   `MuServer/tools/CheckSumGen.exe`, click **Generate** and restart the GameServer;
 - the item table (`item(Kor).txt`) matches the client's `Item.bmd`, so the attack-speed check does
   not disconnect players;
-- wings in the character set use the format this `main.exe` reads.
+- wings in the character set use the format this `main.exe` reads;
+- the speed-hack punishment is off (`IsIgnorePacketHackDetect = 0` and `IsKickDetecHackCountLimit = 0`
+  in `MuServer/Data/commonserver.cfg`). The GameServer requires at least 200 ms between skills
+  (`MinimumAttackSpeedTime`), and a character with very high agility casts faster than that: with the
+  two keys at `1` its skills are discarded and it is disconnected. Detections are still written to the log.
 
 ## 4. Tools (`MuServer/tools/`)
 
