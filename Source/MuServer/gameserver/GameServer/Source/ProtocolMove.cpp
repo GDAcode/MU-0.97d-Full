@@ -164,8 +164,15 @@ extern BYTE gObjChaosBoxInsertItemPos(int aIndex, CItem item, int pos, int sourc
 //    may not be faster than one cell per MOVE_STEP_MS (5 cells/s; the 0.97d client runs at about 4 cells/s,
 //    3.75 without wings), with MOVE_SLACK_STEPS cells of lag tolerance and at most MOVE_BANK_STEPS cells of
 //    idle time saved. Chaining packets does not help: the virtual arrival time carries over.
-// 3. On refusal the client is put back on the server position (0x11) and nothing is stored. Refusals are
+// 3. On refusal the client is put back on the server position and nothing is stored. Refusals are
 //    logged at most once every 5 s per character.
+// FIX (2026-12-02, found in game): the record survived a logout, so logging in again on a cell of the last
+// path made the server count the whole old path as walked "now" (refused for speed), and the 0x11 sent back
+// only makes the 0.97d client jump in place while it keeps walking its path, so every later position was
+// refused too and the character kept bouncing back. Now the record is cleared when the character enters the
+// game (gObjMoveRecReset from gObjSetCharacter), the server's own position is always accepted, and the
+// client is put back with 0x1C (flag 0, same map), the packet the original GS already uses for a refused
+// teleport: the client places the hero there and stops it.
 // The server's own calls (monsters, gObjSetPosition, knockback) are not checked. CheckGateLevel now uses the
 // validated position (gObjMoveIsInRect).
 //----------------------------------------------------------------------------
@@ -250,8 +257,17 @@ static void MoveRecCommit(LPOBJECTSTRUCT lpObj, DWORD tv, BOOL bSingleCell = FAL
 	}
 }
 
-// Puts the client back on the server position without going through RecvPositionSetProc (whose 300 ms
-// limit could swallow the answer).
+// Called when the character enters the game (gObjSetCharacter): a record of a previous session of the same
+// character must not be taken as the current path.
+void gObjMoveRecReset(int aIndex)
+{
+	if( !CHECK_LIMIT(aIndex, MAX_OBJECT) ) return;
+	memset(&g_MoveRec[aIndex], 0, sizeof(g_MoveRec[aIndex]));
+}
+
+// Puts the client back on the server position. 0x11 is not enough: the 0.97d client only jumps in place
+// and keeps walking its path (ReceiveMovePosition). 0x1C with flag 0 places the hero and stops it
+// (ReceiveTeleport), as the original GS does for a refused teleport (ProtocolAttack.cpp).
 static void MoveResyncClient(LPOBJECTSTRUCT lpObj)
 {
 	lpObj->PathCur      = 0;
@@ -260,15 +276,7 @@ static void MoveResyncClient(LPOBJECTSTRUCT lpObj)
 	lpObj->TX           = (BYTE)lpObj->X;
 	lpObj->TY           = (BYTE)lpObj->Y;
 
-	PMSG_RECV_POSISTION_SET pMove;
-	pMove.h.headcode = 0x11;
-	pMove.h.c        = PMHC_BYTE;
-	pMove.h.size     = sizeof(pMove);
-	pMove.NumberH    = HIBYTE(lpObj->m_Index);
-	pMove.NumberL    = LOBYTE(lpObj->m_Index);
-	pMove.X          = (BYTE)lpObj->X;
-	pMove.Y          = (BYTE)lpObj->Y;
-	DataSend(lpObj->m_Index, (LPBYTE)&pMove, pMove.h.size);
+	GCTeleportSend(lpObj, 0, (BYTE)lpObj->MapNumber, (BYTE)lpObj->X, (BYTE)lpObj->Y, (BYTE)lpObj->Dir);
 }
 
 static void MoveRejectLog(LPOBJECTSTRUCT lpObj, const char* why, int x, int y)
@@ -290,7 +298,19 @@ static BOOL MoveCheckClientPos(LPOBJECTSTRUCT lpObj, int x, int y, DWORD &newTv)
 	MOVE_RECORD* r = &g_MoveRec[lpObj->m_Index];
 
 	BOOL bServerPos = ( x == lpObj->X && y == lpObj->Y );
-	if( bServerPos == FALSE && MoveTileWalkable(map, x, y) == FALSE )
+
+	// The server's own position is always valid: the server walked or put the character there. The time
+	// debt is kept (capped at the slack), so stopping and starting again does not reset it.
+	if( bServerPos )
+	{
+		DWORD now0 = GetTickCount();
+		DWORD tv0  = MoveRecBaseTime(lpObj);
+		if( (int)(tv0 - now0) > MOVE_SLACK_STEPS*MOVE_STEP_MS ) tv0 = now0 + MOVE_SLACK_STEPS*MOVE_STEP_MS;
+		newTv = tv0;
+		return TRUE;
+	}
+
+	if( MoveTileWalkable(map, x, y) == FALSE )
 	{
 		MoveRejectLog(lpObj, "wall", x, y);
 		return FALSE;

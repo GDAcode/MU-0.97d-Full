@@ -910,6 +910,8 @@ extern BOOL gObjCheckTileArea(int aIndex, int x, int y, int dis);	// 0x00461880
 extern BOOL gObjPositionCheck(LPOBJECTSTRUCT lpObj);
 // SECURITY FIX (2026-12-02): is the character, by its validated position, inside the rectangle (ProtocolMove.cpp)?
 extern BOOL gObjMoveIsInRect(int aIndex, int sx, int sy, int ex, int ey);
+// FIX (2026-12-02): clears the movement record when the character enters the game (ProtocolMove.cpp).
+extern void gObjMoveRecReset(int aIndex);
 
 //------------------------------------------------------------------------------------
 // 길드..

@@ -947,6 +947,7 @@ BOOL gObjSetCharacter(BYTE *lpdata, int aIndex)
 		LogAdd("error : %s %d",__FILE__, __LINE__);
 		return FALSE;
 	}
+	gObjMoveRecReset(aIndex);	// FIX (2026-12-02): no movement record of a previous session (ProtocolMove.cpp)
 	LPOBJECTSTRUCT	lpObj;
 
 	lpObj = (LPOBJECTSTRUCT)&gObj[aIndex];
