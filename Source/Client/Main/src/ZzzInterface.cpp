@@ -126,7 +126,7 @@
 //               WarehouseOpen 0x083A9441, gTradeWindow 0x083A9443, EnableUse 0x05D9B38C, DAT_0831114C /
 //               DAT_08311150 (empty IDs), GlobalText[474], g_dwLatestMagicTick 0x05D9B364, "webzen" 0x00554D98;
 //               0x186 = MODEL_PLAYER; skills 0x2F / 0x31 / 0x2B (pre-test), 0x12 (defense, action 0x5C), 0x13..0x17 and
-//               0x31 (CastWarriorSkill 0x00481510, pending); Helper 0x332 / 0x333, weapons 0x1F0..0x20F and
+//               0x31 (CastWarriorSkill 0x00481510, above); Helper 0x332 / 0x333, weapons 0x1F0..0x20F and
 //               0x230..0x24F; FindPotionSlotByCategory(3), GetSkillInformation 0x0047C490, CheckAttack,
 //               SetAction 0x0043D830, SetPlayerAttack 0x004435C0, CreateWhisper 0x0047E3C0; packets C1 26 / C1 19
 //               (wsclientinline.h; potion sounds in the macro)
@@ -162,7 +162,7 @@
 //               SrcInventoryIndex 0x083A4E80 / DstInventoryIndex 0x083111E0, GlobalText[250]
 //               0x0823B584, DAT_08311154 / DAT_08311158 (empty IDs); Index + 12 = MAX_EQUIPMENT,
 //               8 = grid width; SearchArrow, DeleteItemSlot 0x004C84F0, SendRequestItemMove
-//               0x0043B260 (pending), CreateWhisper 0x0047E3C0, IsBowItem / IsCrossbowItem (stub)
+//               0x0043B260 (WSclient.cpp), CreateWhisper 0x0047E3C0, IsBowItem / IsCrossbowItem (stub)
 //   0x004891F0  CheckArrow              (5.2 and 0.97k port; renamed in Ghidra) - CharacterMachine
 //               0x081F1364 (Equipment[0] +0x218 / [1] +0x25C, Durability +0x1A), 0x87 = bolt, 0x8F =
 //               arrow, GlobalText[251] 0x0823B6B0, DAT_0831115C / DAT_08311160 (empty IDs);
@@ -209,7 +209,7 @@
 //               EquipmentItem 0x083A948D, gInventoryOpen 0x083A943F, PickedItemHeld 0x083906F0,
 //               DAT_083A8B70 (8x4 chaos machine grid), GlobalText[593], g_lpszEmpty 0x0057EFD8;
 //               packets C1 10 / 3D (encrypted) / 82 / 87 / 97 / 31; HideAllGUI 0x004C7160,
-//               PutBackPickedItem 0x004C8AA0, CheckEmptyInventory 0x004DF3D0 (pending),
+//               PutBackPickedItem 0x004C8AA0, CheckEmptyInventory 0x004DF3D0 (ZzzInventory.cpp),
 //               CreateWhisper 0x0047E3C0, CSQuest::SendCloseQuestWindow 0x00401950; cursor
 //               (640 * MouseX / 260 signed; * WindowWidth / 640 and MouseY * WindowHeight / 480
 //               unsigned) for SetCursorPos (slot 0x0054D36C, SpdMu97x SPD_CURSOR_FIX); MouseLButton 0x088A35E4
@@ -6612,7 +6612,8 @@ void CheckGate(void)
 // 0x004AA8C6-0x004AA8FD the Webzen range tests were replaced by calls to IsBowItem
 // (0x08B691E5) and IsCrossbowItem (0x08B6924E), in the stub area; the rest of the bytes became NOP.
 //
-// Original test preserved (0x004AA49D, JL): the attack goes out only with SelectedCharacter < -1; -1 passes
+// Original test preserved (0x004AA49D, JL): the attack is skipped only with SelectedCharacter < -1 (it goes out
+// with SelectedCharacter >= -1); -1 passes
 // and would index CharactersClient[-1]. This path comes from CheckAttack (which returns false with -1) or from the
 // C1 11 packet (which also went through CheckAttack): in practice -1 does not arrive, but the condition stays
 // as it is in the binary.

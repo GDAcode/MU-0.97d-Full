@@ -1,0 +1,3 @@
+// closeplayer.txt - read by the GameServer menu option that disconnects a list of players
+// (Ccloseplayer::Load, GameServer.cpp ID_MENU_DISPLAYER). One character name per line; every one that
+// is online is disconnected. Lines starting with // are ignored. Empty = the option does nothing.

@@ -7,7 +7,7 @@
 // 0x0049C7F0); if it differs, it disconnects. The sum was read from main.exe (0x00412510).
 //
 // Usage:
-//   CheckSumGen.exe                      window; finds Client\main.exe and Data\lang\kor\CheckSum.dat
+//   CheckSumGen.exe                      window; finds Client\main.exe and Data\lang\<Language>\CheckSum.dat
 //                                        walking up from the program's folder
 //   CheckSumGen.exe main.exe             window with main.exe already chosen (drop onto the icon)
 //   CheckSumGen.exe main.exe OUTPUT      no window; exit code 0 if written
@@ -127,6 +127,38 @@ std::wstring PastaDoPrograma()
 	return buf;
 }
 
+std::wstring Procura(std::initializer_list<const wchar_t*> relativos);
+
+// The CheckSum.dat the GameServer reads: Data\lang\<Language of commonserver.cfg>\CheckSum.dat; if that
+// file is missing the GS falls back to lang\kor (Gamemain.cpp). Empty: Data not found.
+std::wstring LocalizaDat()
+{
+	static const wchar_t* const kIdiomas[] = { L"kor", L"eng", L"jpn", L"chs", L"tai", L"tha" };
+	const std::wstring cfg = Procura({ L"MuServer\\Data\\commonserver.cfg", L"Data\\commonserver.cfg" });
+	if (cfg.empty())
+		return Procura({ L"MuServer\\Data\\lang\\kor\\CheckSum.dat", L"Data\\lang\\kor\\CheckSum.dat" });
+	wchar_t data[MAX_PATH * 2];
+	wcscpy_s(data, cfg.c_str());
+	PathRemoveFileSpecW(data);
+	wchar_t txt[16] = {};
+	GetPrivateProfileStringW(L"GameServerInfo", L"Language", L"0", txt, ARRAYSIZE(txt), cfg.c_str());
+	int idioma = _wtoi(txt);
+	if (idioma < 0 || idioma > 5)
+		idioma = 0;
+	const std::wstring lang = std::wstring(data) + L"\\lang\\";
+	const std::wstring doIdioma = lang + kIdiomas[idioma];
+	const std::wstring kor = lang + L"kor";
+	if (PathFileExistsW((doIdioma + L"\\CheckSum.dat").c_str()))
+		return doIdioma + L"\\CheckSum.dat";
+	if (idioma != 0 && PathFileExistsW((kor + L"\\CheckSum.dat").c_str()))
+		return kor + L"\\CheckSum.dat";
+	if (PathIsDirectoryW(doIdioma.c_str()))
+		return doIdioma + L"\\CheckSum.dat";
+	if (PathIsDirectoryW(kor.c_str()))
+		return kor + L"\\CheckSum.dat";
+	return L"";
+}
+
 // Walks up to 4 folders from the program's folder looking for one of the relative paths.
 std::wstring Procura(std::initializer_list<const wchar_t*> relativos)
 {
@@ -218,6 +250,9 @@ struct Resultado
 	bool existiaDat;
 	bool bate;
 	uint32_t chave246;
+	// CheckSum1..9.dat in the same folder: the GameServer loads them too and lets in a main.exe that
+	// matches ANY of the tables (CMultiCheckSum::LoadFile/CompareCheckSum).
+	std::vector<std::pair<std::wstring, bool>> extras;	// file, matches this main.exe
 };
 
 HINSTANCE g_inst;
@@ -233,7 +268,7 @@ wchar_t g_tamanhoExe[32];
 DWORD WINAPI ThreadTrabalho(void* p)
 {
 	Trabalho* t = static_cast<Trabalho*>(p);
-	Resultado* res = new Resultado{ t->gravar, false, false, false, false, 0 };
+	Resultado* res = new Resultado{ t->gravar, false, false, false, false, 0, {} };
 	std::vector<uint8_t> dados;
 	if (LeArquivo(t->exe, dados))
 	{
@@ -250,6 +285,17 @@ DWORD WINAPI ThreadTrabalho(void* p)
 			res->gravou = GravaTabela(t->dat, r);
 			if (res->gravou)
 				res->bate = true;
+		}
+		wchar_t pasta[MAX_PATH * 2];
+		wcscpy_s(pasta, t->dat.c_str());
+		PathRemoveFileSpecW(pasta);
+		for (int i = 1; i <= 9; ++i)
+		{
+			wchar_t nome[MAX_PATH * 2];
+			swprintf_s(nome, L"%s\\CheckSum%d.dat", pasta, i);
+			std::vector<uint8_t> extra;
+			if (LeArquivo(nome, extra))
+				res->extras.emplace_back(nome, extra.size() >= sizeof(r) && memcmp(extra.data(), r, sizeof(r)) == 0);
 		}
 	}
 	PostMessageW(t->janela, WM_APP_FIM, 0, reinterpret_cast<LPARAM>(res));
@@ -286,10 +332,10 @@ void Inicia(bool gravar)
 	{
 		g_estado = Estado::SemArquivos;
 		if (gravar)
-			Log(ZUI_LOG_WARNING, Tr(L"Choose where to save CheckSum.dat (MuServer\\Data\\lang\\kor).",
-				L"Escolha onde gravar o CheckSum.dat (MuServer\\Data\\lang\\kor).",
-				L"Elige dónde guardar CheckSum.dat (MuServer\\Data\\lang\\kor).",
-				L"Hãy chọn nơi lưu CheckSum.dat (MuServer\\Data\\lang\\kor)."));
+			Log(ZUI_LOG_WARNING, Tr(L"Choose where to save CheckSum.dat (MuServer\\Data\\lang\\...).",
+				L"Escolha onde gravar o CheckSum.dat (MuServer\\Data\\lang\\...).",
+				L"Elige dónde guardar CheckSum.dat (MuServer\\Data\\lang\\...).",
+				L"Hãy chọn nơi lưu CheckSum.dat (MuServer\\Data\\lang\\...)."));
 		AtualizaTela();
 		return;
 	}
@@ -300,9 +346,22 @@ void Inicia(bool gravar)
 	g_marcaExe = MarcaDe(g_exe);
 	g_marcaDat = MarcaDe(g_dat);
 	AtualizaTela();
-	HANDLE h = CreateThread(nullptr, 0, ThreadTrabalho, new Trabalho{ g_janela, g_exe, g_dat, gravar }, 0, nullptr);
+	Trabalho* t = new Trabalho{ g_janela, g_exe, g_dat, gravar };
+	HANDLE h = CreateThread(nullptr, 0, ThreadTrabalho, t, 0, nullptr);
 	if (h)
+	{
 		CloseHandle(h);
+		return;
+	}
+	// Without the thread the window stayed on "Checking" forever.
+	delete t;
+	g_ocupado = false;
+	g_reconferir = false;
+	g_progresso = -1;
+	g_estado = Estado::Erro;
+	Log(ZUI_LOG_ERROR, Tr(L"Could not start the work thread. Try again.", L"Não deu para iniciar a thread de trabalho. Tente de novo.",
+		L"No se pudo iniciar el hilo de trabajo. Inténtalo de nuevo.", L"Không khởi động được luồng xử lý. Hãy thử lại."));
+	AtualizaTela();
 }
 
 void Termina(Resultado* res)
@@ -354,6 +413,19 @@ void Termina(Resultado* res)
 			L"Desactualizado: el GameServer desconectará este cliente. Pulsa Generar.",
 			L"Lỗi thời: GameServer sẽ ngắt kết nối client này. Bấm Tạo."));
 	}
+	for (const auto& x : res->extras)
+	{
+		if (x.second)
+			Log(ZUI_LOG_NORMAL, x.first + Tr(L": the GameServer also loads this table (it matches this main.exe).",
+				L": o GameServer também carrega esta tabela (ela bate com este main.exe).",
+				L": el GameServer también carga esta tabla (coincide con este main.exe).",
+				L": GameServer cũng nạp bảng này (khớp với main.exe này)."));
+		else
+			Log(ZUI_LOG_WARNING, x.first + Tr(L": the GameServer also loads this table and accepts any main.exe that matches it. If it is from an old main.exe, delete it.",
+				L": o GameServer também carrega esta tabela e aceita qualquer main.exe que bata com ela. Se for de um main.exe antigo, apague.",
+				L": el GameServer también carga esta tabla y acepta cualquier main.exe que coincida con ella. Si es de un main.exe antiguo, bórrala.",
+				L": GameServer cũng nạp bảng này và chấp nhận mọi main.exe khớp với nó. Nếu là của main.exe cũ, hãy xóa."));
+	}
 	delete res;
 	if (g_reconferir)
 		Inicia(false);
@@ -401,8 +473,8 @@ void EscolheDat()
 	ofn.lpstrFilter = L"CheckSum.dat\0CheckSum.dat\0*.*\0*.*\0";
 	ofn.lpstrFile = buf;
 	ofn.nMaxFile = ARRAYSIZE(buf);
-	ofn.lpstrTitle = Tr(L"Save CheckSum.dat (MuServer\\Data\\lang\\kor)", L"Gravar o CheckSum.dat (MuServer\\Data\\lang\\kor)",
-		L"Guardar CheckSum.dat (MuServer\\Data\\lang\\kor)", L"Lưu CheckSum.dat (MuServer\\Data\\lang\\kor)");
+	ofn.lpstrTitle = Tr(L"Save CheckSum.dat (MuServer\\Data\\lang\\...)", L"Gravar o CheckSum.dat (MuServer\\Data\\lang\\...)",
+		L"Guardar CheckSum.dat (MuServer\\Data\\lang\\...)", L"Lưu CheckSum.dat (MuServer\\Data\\lang\\...)");
 	ofn.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 	if (GetSaveFileNameW(&ofn))
 		TrocaDat(buf);
@@ -653,7 +725,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int mostrar)
 		return ModoLinhaDeComando(argv[1], argv[2]);
 	g_inst = inst;
 	g_exe = argv && argc >= 2 ? argv[1] : Procura({ L"Client\\main.exe", L"main.exe" });
-	g_dat = Procura({ L"MuServer\\Data\\lang\\kor\\CheckSum.dat", L"Data\\lang\\kor\\CheckSum.dat" });
+	g_dat = LocalizaDat();
 	if (argv)
 		LocalFree(argv);
 

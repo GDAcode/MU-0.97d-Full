@@ -111,7 +111,7 @@
 // 256]), BMPHeader 0x0888AB20 (BYTE[1080]), Sun 0x0888A928 (OBJECT), bBuxCode 0x0055577C (static,
 // FC CF AB), UseDataOrData2Folder 0x005557D0, ShowSplashScreen 0x088A342C, World 0x005557B8,
 // GlobalText[11] 0x08229D70, g_ErrorReport 0x055C4C48, g_hWnd 0x055C5054. Calls OpenJpegBuffer
-// 0x00523F80 and SaveImage 0x00523D50 (pending) and FaceNormalize 0x004F5A60 (ZzzMathLib). The
+// 0x00523F80 and SaveImage 0x00523D50 (ZzzTexture.cpp) and FaceNormalize 0x004F5A60 (ZzzMathLib). The
 // MapFileDecrypt of 5.2 comes inlined in two readers: MapFileDecrypt.h.
 //
 // Constants: MAIN_SCENE (5). Outside the game the test always passes and the height is 0. 0xFF = the

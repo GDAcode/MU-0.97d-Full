@@ -30,10 +30,13 @@ Needs SQL Server (any edition, Express works) running locally.
 ```
 sqlcmd -S 127.0.0.1 -E -C -i MuServer\Database\create_database.sql
 sqlcmd -S 127.0.0.1 -E -C -d MuOnline_GS09640 -i MuServer\Database\schema.sql
+sqlcmd -S 127.0.0.1 -E -C -d MuOnline_GS09640 -i MuServer\Database\events.sql
 sqlcmd -S 127.0.0.1 -E -C -i MuServer\Database\create_account.sql
 ```
 
 `create_account.sql` creates the account `test` / `test`. Edit it for other accounts.
+`events.sql` adds the Korean event procedures (`SP_REG_*`) and their tables; it can also be run
+later on an existing database.
 
 ## 2. Run
 

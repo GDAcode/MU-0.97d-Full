@@ -65,10 +65,10 @@ In the table:
   server act on the selected rows, and the Edit menu has the version for all differences.
 - **More:** search (Ctrl+F) across all columns, filter by group (items 0..15), sorting by the
   header, Ctrl+C / Ctrl+V copy and paste the row, Ctrl+D duplicates to a free index, Del deletes,
-  Ctrl+Z undoes (per screen, until saved). A changed cell is shown in yellow.
+  Ctrl+Z undoes (per screen, until saved: saving clears the undo history). A changed cell is shown in yellow.
 - **Save** (Ctrl+S; File > Save all): checks the limits first (field width in the `.bmd`, bytes of the
   text in the encoding of the file, number of entries) and says which row and field failed. For each
-  file written, the previous one is copied to `backup\<date-time>\` next to the exe; the log goes to the
+  file written, the previous one is copied to `backup\<date-time-milliseconds>\` next to the exe (`-2`, `-3`... if that folder already exists); the log goes to the
   window and to `ZoneTool.log`. After saving, the notice: a server file requires restarting the
   GameServer; a client file has to be distributed to the players.
 
@@ -161,8 +161,9 @@ ZoneTool.exe /script <GS Data folder> <Client\Data folder> <script> <log>
 
 The first builds each file without editing and compares with the disk, then writes everything (forced,
 with a backup) and compares again. The second applies a script (UTF-8, fields separated by TAB: `set`,
-`sets`, `setc`, `dup`, `copia`, `apaga`, `desfaz` and, for shops and bags, `arquivo`, `item`, `troca`;
-see `Teste.h`) and saves. Both use the folders (the default files of each screen and every `shop*` and
+`sets`, `setc`, `dup`, `copia`, `apaga`, `desfaz`, `confere`, `grava` and, for shops and bags, `arquivo`,
+`item`, `troca`; `!` before a command means it has to fail; see `Teste.cpp`) and saves: with a failed command
+or a validation error nothing is written (exit code 1), and each file written is reread and compared. Both use the folders (the default files of each screen and every `shop*` and
 `eventitembag*` in the folder). Always run them on copies; in Git Bash, put `MSYS_NO_PATHCONV=1`
 before.
 

@@ -2740,6 +2740,9 @@ void RenderItemNameBox(int sx, int sy, ITEM item)
         }
         else if (Type == 0x1CB)
         {
+            // ORIGINAL BUG PRESERVED (0x004C6253-0x004C62E2): the step -> text table is shifted against the sister
+            // function at 0x004C05B1 (there 2 -> 106, 3 -> 107, 4 -> nothing, 5 -> 109, 6 -> 110, 7 -> 111; here
+            // 2 and 3 -> 106, 4 -> 107, 7 -> nothing). Checked against main.exe (GlobalText + 300 * n). Dead code.
             if (Step == 1)
             {
                 iText = 105;
@@ -6863,7 +6866,7 @@ void RenderItemInBox(float x, float y, float Width, float Height, int Type, int 
 }
 
 // @ 0x004DDA30 - zeroes the color (ITEM +0x40, Unknown40) of the empty cells and sets 1 on the occupied ones of a grid
-// Inv of Width x Height cells; on the main inventory grid (DAT_083A4600, compared by pointer)
+// Inv of Width x Height cells; on the other player's trade grid (DAT_083A4600, compared by pointer)
 // it preserves color 0x63. Dead code; own name. cdecl, 3 arguments.
 //
 // With Width <= 0 the row loop still runs Height times adding Width * 0x44 (<= 0) to the pointer, without

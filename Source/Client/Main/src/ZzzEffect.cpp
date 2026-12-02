@@ -2506,7 +2506,7 @@ L_004654E8:                                 // 0x004654E8: also the target of th
     if (LifeTime < 5)                       // 0x00465518: signed JGE
     {
         TmpInt = 5 - LifeTime;              // 0x0046551A..0x00465521
-        // 0x00465525..0x0046552F: ST0 = Luminosity - (float)Type * 0.2f. The FST at 0x00465533 stores
+        // 0x00465525..0x0046552F: ST0 = Luminosity - (float)(5 - LifeTime) * 0.2f. The FST at 0x00465533 stores
         // rounded and KEEPS ST0 extended for the FCOMP at 0x00465537: hence double.
         LuminosityX87 = (double)Luminosity - (double)TmpInt * 0.2f;
         Luminosity = (float)LuminosityX87;

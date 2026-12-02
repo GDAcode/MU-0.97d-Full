@@ -74,12 +74,12 @@
 // pet MODEL_HELPER + v (0x330), 0x333 = Dinorant (MODEL_HELPER + 3), bugs 0x330 / 0xC3 / 0x10B,
 // parts 0x270 / 0x290 / 0x2B0 / 0x2D0 / 0x2F0 + index (groups 7..11), index 0x1F = absent ->
 // MODEL_BODY_* (0x390 / 0x397 / 0x39E / 0x3A5 / 0x3AC) + (Class & 7) + (Class >> 3) * 4.
-// Not yet ported and called from here: the distribution's cave routines
+// Called from here, ported in StubSpider.cpp: the distribution's cave routines
 // IsBowModel 0x08B692C6 / IsCrossbowModel 0x08B6932F (from SetPlayerStop, RenderCharacter and
 // RenderLinkObject). From MoveCharacterClient / MoveMonsterClient (already ported: SetPlayerWalk
 // 0x00442B00 and MoveCharacterPosition 0x004539C0 of this file, MovePath 0x0043DA30 and PathFinding2
-// 0x0043E3F0 of ZzzAI.cpp). From MoveCharacterVisual: CreateEffect
-// 0x0045F7C0 and AddTerrainLight 0x004F2C50 (Ghidra / table name); ported in another file:
+// 0x0043E3F0 of ZzzAI.cpp). From MoveCharacterVisual, ported in another file: CreateEffect
+// 0x0045F7C0 (ZzzEffect) and AddTerrainLight 0x004F2C50 (ZzzLodTerrain; Ghidra / table name);
 // FarAngle 0x0043D380, MoveHumming 0x0043D4B0, MoveHead 0x0043D950 (ZzzAI) and CreatePointer
 // 0x00477190 (ZzzEffectPointer). From RenderGuild: RenderPlane3D 0x0050CB10 (FUN_ in Ghidra). From
 // RenderLinkObject: ItemObjectAttribute 0x004FE180, ModelLevelExcellentEffect 0x004FFB20
@@ -158,9 +158,9 @@
 // 5.2 name beside them (0x4AB BITMAP_FIRE, 0x4C4 / 0x4C5 BITMAP_SMOKE / + 1, 0x4B0 BITMAP_FLAME, 0x49C
 // BITMAP_ENERGY, 0x4E6 BITMAP_JOINT_THUNDER, 0x78 / 0x79 SOUND_NPC / + 1...); 0x4E3 / 0x4E4 at
 // +0x340 = BITMAP_ICE / BITMAP_BURN in 5.2.
-// MoveCharacter: calls not yet ported: CreateFire 0x0046AE70, CreateJoint
-// 0x0046BEC0, CreateParticle 0x004731A0, CreateEffect
-// 0x0045F7C0; ported in ZzzInfomation.cpp: CHARACTER_MACHINE::CalculateDamage / CalculateMagicDamage
+// MoveCharacter: calls ported in other files: CreateFire 0x0046AE70 (ZzzEffectBlurSpark), CreateJoint
+// 0x0046BEC0 (ZzzEffectJoint), CreateParticle 0x004731A0 (ZzzEffectParticle), CreateEffect
+// 0x0045F7C0 (ZzzEffect); ported in ZzzInfomation.cpp: CHARACTER_MACHINE::CalculateDamage / CalculateMagicDamage
 // / CalculateAttackSpeed 0x0047B1C0 / 0x0047B7F0 / 0x0047BA70; ported in this file:
 // SetPlayerDie 0x00443F30, CalcAddPosition 0x00444360, AttackEffect 0x004443D0, CharacterAnimation
 // 0x004477A0, AttackStage 0x00447AD0; ported in another file: CreateInferno 0x00464D00
@@ -2069,7 +2069,14 @@ void DeleteCloth(CHARACTER* c, OBJECT* o)
             {
                 pCloth[i].Destroy();
             }
+#ifdef CUSTOM_FIX_CLOTH_DELETE
+            // CUSTOM (CUSTOM_FIX_CLOTH_DELETE): 0x004488A0 - o->m_pCloth always holds ONE cloth (m_byNumCloth = 1 at
+            // every new), possibly a CPhysicsClothMesh. delete[] through CPhysicsCloth* of a derived array is undefined
+            // behavior in C++ (MSVC handles it via the vector deleting destructor); scalar new + virtual delete is not.
+            delete pCloth;
+#else
             delete[] pCloth;
+#endif
             o->m_pCloth = NULL;
             o->m_byNumCloth = 0;
         }
@@ -2262,7 +2269,7 @@ void MoveCharacter(CHARACTER* c, OBJECT* o)
     {
         // [EBP-0x54]
         float Speed = 0.2f;
-        if (o->Type == 0x142)       // MODEL_MONSTER01 + 50
+        if (o->Type == 0x142)       // MODEL_MONSTER01 + 52
             Speed = 0.07f;
         // FILD / +0.5 / *100 / - Position / * Speed / + Position, all on x87; rounds only at the FSTP.
         o->Position[0] = (((float)c->TargetX + 0.5f) * 100.f - o->Position[0]) * Speed + o->Position[0];
@@ -2420,8 +2427,13 @@ void MoveCharacter(CHARACTER* c, OBJECT* o)
                 // CUSTOM (CUSTOM_FIX_ATTACK_FRAME_SKIP): MoveCharacter 0x00448940, before the SetPlayerStop of the
                 // ended action - the attack / spell action ended with the strike still pending: the animation
                 // jumped over the frame that AttackStage waits for. Fire it now (see src/Custom/Custom.h).
-                if (c->AttackTime > 0 && c->AttackTime < 15 && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
-                    (c->Skill < 0x2B || c->Skill > 0x37))
+                // Only the skills that fall in the default case of AttackStage: the ones with their own case
+                // (0x2B, 0x2F, 0x30, 0x31, 0x34, 0x37) time their own strike. 0x2C..0x2E, 0x32, 0x33, 0x35 and
+                // 0x36 have no case there and go through the default, so they are covered here too.
+                // Only the hero, as Custom.h documents: the other characters keep the original timing.
+                if (c == Hero && c->AttackTime > 0 && c->AttackTime < 15 && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
+                    c->Skill != 0x2B && c->Skill != 0x2F && c->Skill != 0x30 && c->Skill != 0x31 &&
+                    c->Skill != 0x34 && c->Skill != 0x37)
                 {
                     c->AttackTime = 15;
                 }
@@ -4650,7 +4662,12 @@ void RenderCharacter(CHARACTER* c, OBJECT* o, int Select)
 
             if (c->Object.m_pCloth == NULL)
             {
+#ifdef CUSTOM_FIX_CLOTH_DELETE
+                // CUSTOM (CUSTOM_FIX_CLOTH_DELETE): scalar new, released by DeleteCloth with a scalar delete.
+                CPhysicsClothMesh* pCloth = new CPhysicsClothMesh;
+#else
                 CPhysicsClothMesh* pCloth = new CPhysicsClothMesh[1];
+#endif
                 pCloth[0].Create(&c->Object, 2, 18, PCT_HEAVY);
                 pCloth[0].AddCollisionSphere(0.f, 0.f, 0.f, 50.f, 18);
                 pCloth[0].AddCollisionSphere(0.f, -20.f, 0.f, 30.f, 18);
@@ -4793,7 +4810,12 @@ void RenderCharacter(CHARACTER* c, OBJECT* o, int Select)
         {
             // 0x1ED / 0x1EF: BITMAP_ROBE + 3 / + 5 in 5.2.
             int iTex = (c->MonsterIndex == 71) ? 0x1ED : 0x1EF;
+#ifdef CUSTOM_FIX_CLOTH_DELETE
+            // CUSTOM (CUSTOM_FIX_CLOTH_DELETE): scalar new, released by DeleteCloth with a scalar delete.
+            CPhysicsCloth* pCloth = new CPhysicsCloth;
+#else
             CPhysicsCloth* pCloth = new CPhysicsCloth[1];
+#endif
             pCloth[0].Create(&c->Object, 19, 10.f, 0.f, 5, 15, 30.f, 300.f, iTex, iTex, PCT_RUBBER | PCT_MASK_ALPHA);
             c->Object.m_pCloth = (void*)pCloth;
             c->Object.m_byNumCloth = 1;
@@ -4872,7 +4894,12 @@ void RenderCharacter(CHARACTER* c, OBJECT* o, int Select)
         if (c->Object.m_pCloth == NULL)
         {
             // 0x4FB: BITMAP_PHO_R_HAIR in 5.2.
+#ifdef CUSTOM_FIX_CLOTH_DELETE
+            // CUSTOM (CUSTOM_FIX_CLOTH_DELETE): scalar new, released by DeleteCloth with a scalar delete.
+            CPhysicsCloth* pCloth = new CPhysicsCloth;
+#else
             CPhysicsCloth* pCloth = new CPhysicsCloth[1];
+#endif
             pCloth[0].Create(o, 10, -10.f, 0.f, 5, 12, 15.f, 240.f, 0x4FB, 0x4FB, PCT_RUBBER | PCT_MASK_ALPHA);
             pCloth[0].AddCollisionSphere(0.f, 0.f, 40.f, 30.f, 10);
             o->m_pCloth = (void*)pCloth;
@@ -4989,7 +5016,12 @@ void RenderCharacter(CHARACTER* c, OBJECT* o, int Select)
         if (c->Object.m_pCloth == NULL)
         {
             // 0x1EA / 0x1EB / 0x1EC: BITMAP_ROBE / + 1 / + 2 in 5.2.
+#ifdef CUSTOM_FIX_CLOTH_DELETE
+            // CUSTOM (CUSTOM_FIX_CLOTH_DELETE): scalar new, released by DeleteCloth with a scalar delete.
+            CPhysicsCloth* pCloth = new CPhysicsCloth;
+#else
             CPhysicsCloth* pCloth = new CPhysicsCloth[1];
+#endif
             if (c->MonsterIndex == 55)
             {
                 pCloth[0].Create(o, 19, 10.f, 0.f, 10, 10, 55.f, 140.f, 0x1EC, 0x1EC, PCT_CURVED | PCT_MASK_ALPHA);

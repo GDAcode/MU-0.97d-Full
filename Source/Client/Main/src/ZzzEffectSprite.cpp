@@ -11,8 +11,7 @@
 //   0x00477540  CheckSprites  (Ghidra and 5.2 name)
 //
 // Calls: EnableAlphaBlend 0x0050C610, EnableAlphaBlendMinus 0x0050C690, EnableAlphaTest
-// 0x0050C580; RenderSprite(Texture, ...) 0x0050CC10 (the one of ZzzOpenglUtil, not yet ported,
-// globals.cpp).
+// 0x0050C580; RenderSprite(Texture, ...) 0x0050CC10 (the one of ZzzOpenglUtil.cpp).
 //
 // Globals: Sprites 0x08184BF8 (OBJECT[1000], stride 0x1BC; the RenderSprites loop walks with the
 // pointer at +0x04 up to 0x081F125C, the CreateSprite one at +0x00 up to 0x081F1258); Bitmaps 0x088A6FC0

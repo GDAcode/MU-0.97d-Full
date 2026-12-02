@@ -273,6 +273,24 @@ void OpenModelTextures(int Type, char* SubFolder, int Filter, int Check)
             }
             b->IndexTexture[i] = Index;
         }
+#ifdef CUSTOM_TEX_RANGE
+        // CUSTOM (CUSTOM_TEX_RANGE): 0x00500C50 - with the item textures moved after the original table,
+        // TextureIndex runs up to MAX_BITMAPS + CUSTOM_TEX_EXTRA, which the original never reaches. If the
+        // Data ever needs more, stop here with a log line instead of writing past Bitmaps[] (the mesh keeps
+        // BITMAP_HIDE: not drawn). The answer is a larger CUSTOM_TEX_EXTRA.
+        else if (TextureIndex >= MAX_BITMAPS + CUSTOM_TEX_EXTRA)
+        {
+            static bool s_bTexRangeFullLogged = false;
+            if (!s_bTexRangeFullLogged)
+            {
+                g_ErrorReport.Write("> [CUSTOM_TEX_RANGE] texture table full (%d) at %s%s - raise CUSTOM_TEX_EXTRA.\r\n",
+                    TextureIndex, SubFolder, FileName);
+                s_bTexRangeFullLogged = true;
+            }
+            b->IndexTexture[i] = BITMAP_HIDE;
+            continue;
+        }
+#endif
         else
         {
             int j;
@@ -3147,6 +3165,9 @@ void OpenSounds(void)
     LoadWaveFile(SOUND_HUMAN_WALK_SWIM, "Data\\Sound\\pSwim.wav", 2, false);
     LoadWaveFile(SOUND_BIRD01, "Data\\Sound\\aBird1.wav", 1, true);
     LoadWaveFile(SOUND_BIRD02, "Data\\Sound\\aBird2.wav", 1, true);
+    // PENDING (missing asset): Client\Data\Sound\aBat.wav did not come with the Data of this package - the bat
+    // has no sound (the load fails without stopping the game). Copy the file from another 0.97d / 0.97k
+    // client's Data\Sound to fix it; no code change needed.
     LoadWaveFile(SOUND_BAT01, "Data\\Sound\\aBat.wav", 1, true);
     LoadWaveFile(SOUND_RAT01, "Data\\Sound\\aMouse.wav", 1, true);
     LoadWaveFile(SOUND_TRAP01, "Data\\Sound\\aGrate.wav", 1, true);

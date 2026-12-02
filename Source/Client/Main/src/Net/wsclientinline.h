@@ -634,6 +634,38 @@ __forceinline void SendCharacterMove(float Angle, BYTE PathNum, BYTE* PathX, BYT
 // account, which was already copied: the single 0x18 buffer reproduces this. A larger overflow (account with
 // InputTextMax[0] = 30) would trample the following locals of the original (the window's y and spe itself) and
 // is not reproduced.
+#ifdef CUSTOM_FIX_LOGIN_OVERFLOW
+// CUSTOM (CUSTOM_FIX_LOGIN_OVERFLOW): LoginScene 0x0051B06A-0x0051BAE6 - the original strcpy's the account into
+// LogInID[28] and into the 12 bytes at lpszLogIn + 0x0C, and the password into the 12 bytes before it. An
+// account of up to 30 characters overruns the stack of the port. Here each copy is limited: the packet
+// only carries MAX_ID_SIZE / MAX_PASSWORD_SIZE bytes of each anyway (same bytes on the wire for
+// account <= 10 and password <= 10; longer ones are cut instead of trampling the account).
+#define SendRequestLogIn( p_lpszID, p_lpszPassword)\
+{\
+    LogIn = 1;\
+    lstrcpynA(LogInID, ( p_lpszID), 28);\
+    CurrentProtocolState = REQUEST_LOG_IN;\
+    CStreamPacketEngine spe;\
+    spe.Init( 0xC1, 0xF1);\
+    spe << ( BYTE)0x01;\
+    char lpszID[MAX_ID_SIZE + 2];\
+    char lpszPass[MAX_PASSWORD_SIZE + 2];\
+    ZeroMemory( lpszID, sizeof(lpszID));\
+    ZeroMemory( lpszPass, sizeof(lpszPass));\
+    strncpy( lpszID, ( p_lpszID), MAX_ID_SIZE);\
+    strncpy( lpszPass, ( p_lpszPassword), MAX_PASSWORD_SIZE);\
+    BuxConvert( ( BYTE*)lpszID, MAX_ID_SIZE);\
+    BuxConvert( ( BYTE*)lpszPass, MAX_PASSWORD_SIZE);\
+    spe.AddData( lpszID, MAX_ID_SIZE);\
+    spe.AddData( lpszPass, MAX_PASSWORD_SIZE);\
+    spe << GetTickCount();\
+    for ( int i = 0; i < SIZE_PROTOCOLVERSION; i++)\
+        spe << ( BYTE)( Version[i] - ( i + 1));\
+    for ( int i = 0; i < SIZE_PROTOCOLSERIAL; i++)\
+        spe << Serial[i];\
+    spe.Send( TRUE);\
+}
+#else
 #define SendRequestLogIn( p_lpszID, p_lpszPassword)\
 {\
     LogIn = 1;\
@@ -660,6 +692,7 @@ __forceinline void SendCharacterMove(float Angle, BYTE PathNum, BYTE* PathX, BYT
         spe << Serial[i];\
     spe.Send( TRUE);\
 }
+#endif // CUSTOM_FIX_LOGIN_OVERFLOW
 
 // C1 04 F3 00, unencrypted - requests the character list. Read embedded in LoginScene
 // (0x0051BD15-0x0051BF5B): CurrentProtocolState = REQUEST_CHARACTERS_LIST before Init, the 0 with

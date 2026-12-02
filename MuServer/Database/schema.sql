@@ -186,6 +186,8 @@ GO
 ---------------------------------------------------------------------------------------------------
 -- Event Server: lucky box chips (T_MU2003_EVENT) and stones (T_BLOOD_CASTLE). The 0.96.40 only
 -- talks in packets 0x01 to 0x07 (EventChipEventProtocolCore 0x004367D0).
+-- The Korean event procedures the EMU also calls (SP_REG_SERIAL, SP_REG_RINGGIFT, SP_REG_*_OFFLINE_GIFT) and
+-- their tables are in events.sql - run it after this file.
 ---------------------------------------------------------------------------------------------------
 
 CREATE TABLE [dbo].[T_MU2003_EVENT](

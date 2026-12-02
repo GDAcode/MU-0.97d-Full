@@ -6165,7 +6165,19 @@ void ProtocolRecvDispatch(void)
 
 #ifdef ORACLE_TRACE
         // DEV (ORACLE_TRACE): the packet as the switch below sees it (already decrypted, rebuilt as C1/C2).
-        OracleTraceWrite(ORACLE_DIR_RECV, bEncrypted ? ORACLE_FLAG_ENCRYPTED : 0, ReceiveBuffer, Size);
+        // Size is the decrypted size: a malformed C3/C4 can make it pass the end of byDec, so the record is
+        // cut there. Unknown header: Size is stale (or never written) - not traced.
+        if (ReceiveBuffer[0] == 0xC1 || ReceiveBuffer[0] == 0xC2)
+        {
+            int iTraceLen = Size;
+            if (ReceiveBuffer >= byDec && ReceiveBuffer < byDec + sizeof(byDec))
+            {
+                int iTraceMax = (int)(byDec + sizeof(byDec) - ReceiveBuffer);
+                if (iTraceLen > iTraceMax)
+                    iTraceLen = iTraceMax;
+            }
+            OracleTraceWrite(ORACLE_DIR_RECV, bEncrypted ? ORACLE_FLAG_ENCRYPTED : 0, ReceiveBuffer, iTraceLen);
+        }
 #endif
 
         TotalPacketSize += Size;    // before the limit test: it also counts what falls into the default

@@ -5,6 +5,9 @@
 //   TrayModeToggle    <- CWindow::ToggleTrayMode
 //   TrayModeShutdown  <- (new: Kayito leaves the icon if the game closes while in the tray)
 //   TrayModeNotify    <- CWindow::ShowTrayNotify
+//
+// Beyond Kayito: the "TaskbarCreated" message puts the icon back after an Explorer restart, and in full
+// screen the desktop video mode is restored while the game is in the tray (and the game's mode on return).
 #include "stdafx.h"
 
 #include "Custom/Custom.h"
@@ -13,14 +16,27 @@
 
 #include <shellapi.h>
 #include "Custom/TrayMode.h"
+#include "Dev/Dev.h"
+#ifdef DEV_WINDOW_MODE
+#include "Dev/WinMode.h"
+#endif
 
 extern HINSTANCE g_hInst;
 
 static bool g_bTrayIconShown = false;
 
+// "TaskbarCreated": broadcast by Explorer when it (re)starts. The icons of the old taskbar are gone and
+// each program must add its own again (Kayito does not handle it: the hidden game had no way back).
+static UINT g_uTaskbarCreated = 0;
+
+// Full screen: the desktop mode saved when the window goes to the tray, to return to it on the way back.
+static bool    g_bDisplayModeSaved = false;
+static DEVMODEA g_DisplayMode;
+
 // <- CWindow::ShowTrayNotify. Tip and balloon title: the window title (Kayito: the server's window
 // name); balloon text "I'm Here", 5 s, as in Kayito. Icon: the game icon (resource 101).
-static void TrayModeNotify(HWND hWnd, bool bShow)
+// bBalloon = false: the icon again after an Explorer restart, without the balloon.
+static void TrayModeNotify(HWND hWnd, bool bShow, bool bBalloon = true)
 {
     NOTIFYICONDATAA nid;
 
@@ -28,7 +44,7 @@ static void TrayModeNotify(HWND hWnd, bool bShow)
     nid.cbSize = sizeof(nid);
     nid.hWnd = hWnd;
     nid.uID = TRAY_MODE_ICON_ID;
-    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO;
+    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | (bBalloon ? NIF_INFO : 0);
     nid.uCallbackMessage = WM_TRAY_MODE_MESSAGE;
     nid.hIcon = LoadIconA(g_hInst, MAKEINTRESOURCEA(101));
     nid.dwInfoFlags = NIIF_INFO;
@@ -47,10 +63,51 @@ static void TrayModeNotify(HWND hWnd, bool bShow)
     g_bTrayIconShown = bShow;
 }
 
+// Is the game changing the desktop video mode? Without DEV_WINDOW_MODE always (the original switches it in
+// WinMain); with it, only in full screen.
+static bool TrayModeIsFullScreen(void)
+{
+#ifdef DEV_WINDOW_MODE
+    return (WinModeIsWindowed() == false);
+#else
+    return true;
+#endif
+}
+
+// Hidden in full screen, the desktop would stay in the game's resolution: back to the registry mode,
+// keeping the game's mode to restore on the way back.
+static void TrayModeLeaveFullScreen(void)
+{
+    g_bDisplayModeSaved = false;
+
+    if (TrayModeIsFullScreen() == false)
+        return;
+
+    memset(&g_DisplayMode, 0, sizeof(g_DisplayMode));
+    g_DisplayMode.dmSize = sizeof(g_DisplayMode);
+
+    if (EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &g_DisplayMode))
+    {
+        g_bDisplayModeSaved = true;
+        ChangeDisplaySettingsA(NULL, 0);
+    }
+}
+
+static void TrayModeEnterFullScreen(void)
+{
+    if (g_bDisplayModeSaved)
+    {
+        g_DisplayMode.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYFREQUENCY;
+        ChangeDisplaySettingsA(&g_DisplayMode, CDS_FULLSCREEN);
+        g_bDisplayModeSaved = false;
+    }
+}
+
 void TrayModeToggle(HWND hWnd)
 {
     if (IsWindowVisible(hWnd) == FALSE)
     {
+        TrayModeEnterFullScreen();
         ShowWindow(hWnd, SW_SHOW);
         // Kayito only shows the window; here it is also brought to the front, so the click on the icon
         // gives the keyboard back to the game.
@@ -60,6 +117,7 @@ void TrayModeToggle(HWND hWnd)
     else
     {
         ShowWindow(hWnd, SW_HIDE);
+        TrayModeLeaveFullScreen();
         TrayModeNotify(hWnd, true);
     }
 }
@@ -74,6 +132,22 @@ void TrayModeShutdown(HWND hWnd)
 
 BOOL TrayModeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* pResult)
 {
+    if (g_uTaskbarCreated == 0)
+    {
+        g_uTaskbarCreated = RegisterWindowMessageA("TaskbarCreated");
+    }
+
+    if (g_uTaskbarCreated != 0 && msg == g_uTaskbarCreated)
+    {
+        // Explorer restarted: the icon of the hidden game is gone - put it back, otherwise the window has
+        // no way to come back.
+        if (g_bTrayIconShown)
+        {
+            TrayModeNotify(hWnd, true, false);
+        }
+        return FALSE;   // the original goes on (it does not know the message: DefWindowProc)
+    }
+
     switch (msg)
     {
     case WM_KEYDOWN:
