@@ -362,13 +362,20 @@ static BOOL MoveCheckClientPos(LPOBJECTSTRUCT lpObj, int x, int y, DWORD &newTv)
 		return FALSE;
 	}
 
-	DWORD now  = GetTickCount();
-	DWORD need = MoveRecBaseTime(lpObj) + (DWORD)(best*MOVE_STEP_MS);
+	// FIX (2026-12-02, found in game): while the record is the current path, the time counts from its own
+	// start (r->Tv). MoveRecBaseTime floors the start at now - MOVE_BANK_STEPS, so the time spent walking a
+	// path was only credited up to 3 cells: any new path that began on the 6th cell or later of the
+	// previous one (a click far away, walked to the end while the server simulation is still behind) was
+	// refused as too fast. The bank now limits only what is carried over to the next path.
+	DWORD now   = GetTickCount();
+	DWORD floor = now - (MOVE_BANK_STEPS*MOVE_STEP_MS);
+	DWORD need  = (bCurrent ? r->Tv : MoveRecBaseTime(lpObj)) + (DWORD)(best*MOVE_STEP_MS);
 	if( (int)(need - now) > MOVE_SLACK_STEPS*MOVE_STEP_MS )
 	{
 		MoveRejectLog(lpObj, "speed", x, y);
 		return FALSE;
 	}
+	if( (int)(need - floor) < 0 ) need = floor;
 	newTv = need;
 	return TRUE;
 }
@@ -386,7 +393,7 @@ BOOL gObjMoveIsInRect(int aIndex, int sx, int sy, int ex, int ey)
 
 	MOVE_RECORD* r = &g_MoveRec[aIndex];
 	DWORD now  = GetTickCount();
-	DWORD base = MoveRecBaseTime(lpObj);
+	DWORD base = r->Tv;	// FIX (2026-12-02): the start of the current path, not floored (see MoveCheckClientPos)
 	for( int k=0; k<r->Count; k++ )
 	{
 		if( (int)(base + (DWORD)(k*MOVE_STEP_MS) - now) > MOVE_SLACK_STEPS*MOVE_STEP_MS ) break;
