@@ -2453,6 +2453,54 @@ void ReceiveAttackDamage(BYTE* ReceiveBuffer)
     c->Hit = (WORD)Damage;
 }
 
+#ifdef CUSTOM_FIX_REMOTE_ATTACK_RESTART
+// CUSTOM (CUSTOM_FIX_REMOTE_ATTACK_RESTART): pace of the attack packets of each other character, by its
+// index in CharactersClient (side tables: CHARACTER keeps the layout of the binary). The interval between
+// two packets is how long one attack of that character really takes; CharacterAnimation uses it to play
+// its attack action at that pace instead of the local hero's (see src/Custom/Custom.h).
+static DWORD g_dwRemoteAttackTick[401];
+static DWORD g_dwRemoteAttackInterval[401];     // ms, smoothed; 0 = unknown
+
+static void RemoteAttackMark(int Index)
+{
+    if (Index < 0 || Index > 400)
+        return;
+
+    DWORD dwNow = GetTickCount();
+    DWORD dwDif = dwNow - g_dwRemoteAttackTick[Index];
+
+    if (g_dwRemoteAttackTick[Index] == 0 || dwDif > 1500)
+        g_dwRemoteAttackInterval[Index] = 0;
+    else if (g_dwRemoteAttackInterval[Index] == 0)
+        g_dwRemoteAttackInterval[Index] = dwDif;
+    else
+        g_dwRemoteAttackInterval[Index] = (g_dwRemoteAttackInterval[Index] * 3 + dwDif) / 4;
+
+    g_dwRemoteAttackTick[Index] = dwNow;
+}
+
+// Speed (frames per 40 ms tick) for the attack action of another character: the one that fits the whole
+// action (NumFrames) in the interval of its packets, never below the speed it already had.
+float RemoteAttackPlaySpeed(CHARACTER* c, float PlaySpeed, int NumFrames)
+{
+    int Index = (int)(c - CharactersClient);
+    if (Index < 0 || Index > 400 || NumFrames <= 0)
+        return PlaySpeed;
+
+    DWORD dwInterval = g_dwRemoteAttackInterval[Index];
+    if (dwInterval == 0 || GetTickCount() - g_dwRemoteAttackTick[Index] > 1500)
+        return PlaySpeed;
+    if (dwInterval < 40)
+        dwInterval = 40;
+
+    float Need = (float)NumFrames * 40.f / (float)dwInterval * 1.25f;
+    if (Need > 30.f)
+        Need = 30.f;
+
+    return (Need > PlaySpeed) ? Need : PlaySpeed;
+}
+#endif
+
 // @ 0x0042AB00 - head code 0x18 (C1): action of a character. [3]/[4] key (whole, without removing bit
 // 15), [5] direction (eighths), [6] action. For the character on the destination tile (TargetX / TargetY), turns
 // to the direction and sets the action: 0x12 = SetAction 0x5C + sound 0x51; 0x64 / 0x65 = attack (AttackPlayer =
@@ -2482,6 +2530,18 @@ void ReceiveAction(BYTE* ReceiveBuffer, int Size)
         break;
     case 0x64:
     case 0x65:
+#ifdef CUSTOM_FIX_REMOTE_ATTACK_RESTART
+        // CUSTOM (CUSTOM_FIX_REMOTE_ATTACK_RESTART): 0x0042AB00 - same case as in ReceiveMagicContinue, for
+        // the plain attack of another character.
+        if (c != Hero)
+            RemoteAttackMark(Index);
+        if (c != Hero && c->AttackTime > 0 && c->AttackTime < 15 &&
+            o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B)
+        {
+            AttackPlayer = Index;
+            break;
+        }
+#endif
         SetPlayerAttack(c);
         AttackPlayer = Index;
         c->AttackTime = 1;
@@ -2961,6 +3021,21 @@ void ReceiveMagicContinue(BYTE* ReceiveBuffer, int Size, BOOL bEncrypted)
     // the ProtHash1 block (0x0042CA37-0x0042CC24); the port had removed the block and the write with it, and
     // AttackStage / CreateArrows did not know the skill (Triple Shot with one arrow, Twisting / Twister /
     // Flame / Evil Spirit without effect).
+#ifdef CUSTOM_FIX_REMOTE_ATTACK_RESTART
+    // CUSTOM (CUSTOM_FIX_REMOTE_ATTACK_RESTART): 0x0042C320 - the same cast of another character arrived
+    // while its previous one has not struck yet: let the animation go on instead of restarting it (see
+    // src/Custom/Custom.h). Only the cast position is refreshed.
+    if (c != Hero)
+        RemoteAttackMark(Index);
+    if (c != Hero && c->Object.Type == 0x186 && c->Skill == ReceiveBuffer[3] &&
+        c->AttackTime > 0 && c->AttackTime < 15 &&
+        c->Object.CurrentAction >= 0x22 && c->Object.CurrentAction <= 0x5B)
+    {
+        c->SkillX = ReceiveBuffer[6];
+        c->SkillY = ReceiveBuffer[7];
+        return;
+    }
+#endif
     c->Skill = ReceiveBuffer[3];
 
     if (c->Object.Type == 0x186)

@@ -1937,6 +1937,13 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
                 }
                 else
                 {
+#ifdef CUSTOM_BACKGROUND_RUN
+                    // CUSTOM (CUSTOM_BACKGROUND_RUN): 0x00420FCA (the JE over the CALL SceneDispatch at
+                    // 0x00420FD2) - the original only runs the frame with the window active; here it also runs
+                    // in the background, so the character keeps moving and fighting. Input stays blocked
+                    // (WndProcWz, CUSTOM_KEY_FOCUS).
+                    SceneDispatch(g_hDC);
+#endif
 #ifdef CUSTOM_FIX_INACTIVE_WINDOW_GRAB
                     // CUSTOM (CUSTOM_FIX_INACTIVE_WINDOW_GRAB): 0x00420FE6 / 0x00420FF3 - the original calls
                     // SetForegroundWindow + SetFocus on every pass while the window is inactive (in fullscreen,

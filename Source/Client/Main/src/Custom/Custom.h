@@ -73,7 +73,7 @@
 //     MagicSpeed 2184 on the wizard) the action advances ~4.6 frames per 40 ms tick, goes from below 5 straight
 //     past its end and the hero is back to idle before AttackStage sees frame 5. Holding the button, each new
 //     cast resets AttackTime to 1, so nothing comes out until the button is released. Original behavior.
-//   - the fix, in MoveCharacter (0x00448940) where the ended action goes to SetPlayerStop: if the hero's attack / spell action
+//   - the fix, in MoveCharacter (0x00448940) where the ended action goes to SetPlayerStop: if an attack / spell action
 //     (0x22..0x5B) ended with the strike still pending, AttackTime goes to 15 and the strike fires on that
 //     tick. Only for the skills of the default case of AttackStage (all but 0x2B, 0x2F, 0x30, 0x31, 0x34 and
 //     0x37, which have their own case and time their own effects; 0x2C..0x2E, 0x32, 0x33, 0x35 and 0x36 have
@@ -128,3 +128,43 @@
 //   - the fix: every o->m_pCloth is created with a scalar new (there is always exactly one) and released with
 //     a scalar delete through the virtual destructor. No change in behavior.
 #define CUSTOM_FIX_CLOTH_DELETE
+
+// The game keeps running in the background. Brought from SpdMu97x (SPD_BACKGROUND_RUN).
+//   - WinMain loop (the `if (g_bWndActive) SceneDispatch` after the idle counters, JE at 0x00420FCA over the
+//     CALL at 0x00420FD2): the original only runs the frame - movement, attacks, skills, monsters and
+//     drawing - with the window active, so a character left leveling froze as soon as the player switched
+//     to another program, minimized or sent the game to the tray. Here SceneDispatch also runs while
+//     inactive; the rest of the inactive branch is unchanged.
+//   - input stays blocked: WndProcWz ignores mouse and keyboard messages while inactive, and the keys read
+//     with GetAsyncKeyState come back "up" out of focus (CUSTOM_KEY_FOCUS, which this switch requires).
+//   - needs CUSTOM_FIX_MINIMIZED_KILL_GL: with the frame running minimized, the original's idle-mouse test
+//     at the end of SceneDispatch would destroy the OpenGL context.
+#define CUSTOM_BACKGROUND_RUN
+
+// Keyboard only with the game in the foreground - src/Custom/KeyFocus.cpp. What SpiderMu's Version.dll does
+// by swapping the IAT slot 0x0054D368 (user32!GetAsyncKeyState); brought from SpdMu97x (SPD_KEY_FOCUS).
+//   - the game keys do not arrive by message: the client reads the PHYSICAL keyboard with GetAsyncKeyState,
+//     with or without focus. With the frame running in the background (CUSTOM_BACKGROUND_RUN) it would obey
+//     what the player types in another program.
+//   - every GetAsyncKeyState of the ported functions goes through KeyFocusGetAsyncKeyState, which returns 0
+//     ("key released") if the game window is not the foreground one or is minimized. As the DLL swaps one
+//     slot for all callers, here it is one macro for all callers (KeyFocus.h, included by stdafx.h), instead
+//     of an #ifdef at each of the 54 calls.
+#define CUSTOM_KEY_FOCUS
+
+// Another character attacking very fast is seen standing still.
+//   - the attack / cast packets of another character (C1 18 actions 0x64 / 0x65, ReceiveAction 0x0042AB00;
+//     C3 1E, ReceiveMagicContinue 0x0042C320) restart its animation at frame 0 with AttackTime = 1. The
+//     animation runs at the speed of the LOCAL hero (SetAttackSpeed writes Models[MODEL_PLAYER].Actions[]),
+//     so when the attacker has much more agility than who watches, a new packet arrives (every ~80 ms)
+//     before the animation reaches the strike frame: it restarts forever, the sword never turns and the
+//     skill effect never comes out. Original behavior.
+//   - the fix: while the previous attack / the same skill of that character has not struck yet
+//     (0 < AttackTime < 15, attack action 0x22..0x5B still playing), the new packet does not restart the
+//     animation. It plays to the end at the watcher's speed, strikes, and the next packet starts the next.
+//     With CUSTOM_FIX_ATTACK_FRAME_SKIP the strike also fires when the action ends first. Never the hero.
+//   - and the pace: the interval between the attack packets of that character (smoothed, side table by
+//     index) is how long one of its attacks really takes; CharacterAnimation (0x004477A0) plays its attack
+//     action fast enough to fit in that interval (never slower than the original speed), so the watcher
+//     sees the attacker's rhythm and not its own. A single attack (no packet in the last 1.5 s) is untouched.
+#define CUSTOM_FIX_REMOTE_ATTACK_RESTART
