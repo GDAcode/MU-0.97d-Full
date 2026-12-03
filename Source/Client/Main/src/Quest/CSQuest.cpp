@@ -121,6 +121,13 @@ void CSQuest::setQuestLists(BYTE* byList, int num, int Class)
     }
 
     memset(m_byQuestList, 0, sizeof(BYTE) * (MAX_QUESTS / 4));
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00401160 - num capped by the list (audit C7). SECURITY FIX (2026-12-03).
+    if (num < 0)
+        num = 0;
+    if (num > (int)sizeof(m_byQuestList))
+        num = (int)sizeof(m_byQuestList);
+#endif
     memcpy(m_byQuestList, byList, num);
 }
 

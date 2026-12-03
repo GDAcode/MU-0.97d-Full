@@ -19,6 +19,13 @@ if exist M:\ (
   exit /b 1
 )
 subst M: "%~dp0Data"
+if errorlevel 1 (
+  echo Could not map "%~dp0Data" to M:.
+  pause
+  exit /b 1
+)
+rem (2026-12-03, N36) Marker: Stop.bat removes M: only when Start.bat made it (and it points to Data).
+> "%~dp0.subst_M" echo %~dp0Data
 
 start "" /d "%~dp0EMU" "%~dp0EMU\DataServer.exe"
 "%SystemRoot%\System32\ping.exe" -n 3 127.0.0.1 >nul

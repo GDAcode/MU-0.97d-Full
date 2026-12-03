@@ -54,7 +54,7 @@ bool CDataBase::Connect(const char * szHost, const char * szDataBase, const char
 		char szLogCon[512] = {0};
 		_snprintf(szLogCon, sizeof(szLogCon) - 1, "DRIVER=SQL Server;Server=%s;DATABASE=%s;UID=%s;PWD=****;", szHost,
 			szDataBase, szUser);
-		OnMessage(szLogCon);
+		OnMessage("%s", szLogCon);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 	}
 	// ----
 	m_Return = SQLDriverConnect(m_hDbc, NULL, InCon, sizeof(InCon), OutCon,
@@ -98,7 +98,7 @@ bool CDataBase::Connect(const char * szDnsName)
 	// ----
 	wsprintf((char *)InCon, "DATABASE=%s;DRIVER=SQL Server;Server=(local);", szDnsName);
 	// ----
-	OnMessage((char *)InCon);
+	OnMessage("%s", (char *)InCon);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 	// ----
 	m_Return = SQLDriverConnect(m_hDbc, NULL, InCon, sizeof(InCon), OutCon,
 		sizeof(OutCon), & cbOutCon, SQL_DRIVER_NOPROMPT);
@@ -144,7 +144,7 @@ bool CDataBase::Exec(const char * szQuery)
 	// ----
 	m_Return = SQLExecDirect(m_hStmt, (SQLCHAR *)szQuery, SQL_NTS);
 	// ----
-	OnQuery(szQuery);
+	OnQuery("%s", szQuery);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 	// ----
 	if((m_Return == SQL_SUCCESS) || (m_Return == SQL_SUCCESS_WITH_INFO) || (m_Return == SQL_NO_DATA))
 	{
@@ -587,7 +587,7 @@ int CDataBase::GetAsBinaryN(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer, i
 
 	//SQLAllocHandle(SQL_HANDLE_STMT, m_hConnection, &m_hStmt);
 
-	OnQuery(lpszStatement);
+	OnQuery("%s", lpszStatement);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 
 	SQLResult = SQLExecDirect(m_hStmt, (SQLTCHAR *)lpszStatement, SQL_NTS);
 
@@ -677,7 +677,7 @@ void CDataBase::SetAsBinary(LPTSTR lpszStatement, LPBYTE lpBinaryBuffer, SQLUINT
 	SQLBindParameter(m_hStmt, 1, SQL_PARAM_INPUT,
 		SQL_C_BINARY , SQL_LONGVARBINARY, BinaryBufferSize, 0, (SQLPOINTER)1, 0, &cbValueSize);
 
-	OnQuery(lpszStatement);
+	OnQuery("%s", lpszStatement);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 	SQLExecDirect(m_hStmt, (SQLTCHAR *)lpszStatement, SQL_NTS);
 	Result = SQLParamData(m_hStmt, &pToken);
 

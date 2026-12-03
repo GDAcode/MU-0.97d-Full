@@ -203,12 +203,19 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 			{
 				LogAdd("Error-L1 : Socket Serial %s %d o_serial:%d serial:%d ", gObj[aIndex].AccountID, protoNum, gNSerialCheck[aIndex].GetSerial(), serial);
 				CloseClient(aIndex);
+				// SECURITY FIX N9 (2026-12-03): do not process the forged/replayed packet.
+				return;
 			}
 		}
 	}
 	
 	if( protoNum == 0xF1 || protoNum == 0xF3 )
 	{
+		// SECURITY FIX N23 (2026-12-03): the F1/F3 branch had no size check (the subcode is byte 3)
+		if( aLen < 4 )
+		{
+			return;
+		}
 		switch( protoNum )
 		{
 		case 0x0E :	// 사용자 접속 체크
@@ -257,12 +264,15 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 				//ObjectMapJoinPositionSend(aIndex);	// 자신의 위치를 보낸다.
 				break;
 			case 0x06 :	// 레벨업 포인트가 더해졌다.
+				// SECURITY FIX N23 (2026-12-03): only in game (it ran on the character select screen)
+				if( gObjIsGamePlaing(&gObj[aIndex]) == FALSE ) break;
 				CGLevelUpPointAdd((LPPMSG_LVPOINTADD)aRecv, aIndex);
 				break;
 			case 0x12 :
 				gObjMoveDataLoadingOK(aIndex);
 				break;
 			case 0x30 :	// 0.96.40: teclas de skill (T27)
+				if( gObjIsGamePlaing(&gObj[aIndex]) == FALSE ) break;	// SECURITY FIX N23 (2026-12-03)
 				GCSkillKeyRecv(aRecv, aIndex);
 				break;
 			}
@@ -649,7 +659,9 @@ void CGCheckMainRecv(LPPMSG_CHECK_MAINEXE_RESULT lpMsg, int aIndex)
 {
 	// 0.96.40 (0x00415570): the Webzen IP is a different one, always applies and sets m_InWebzen, which takes the
 	// character out of CPacketCheckSum
-	if( strcmp(gObj[aIndex].Ip_addr , "218.234.76.33") == 0 ) 
+	// SECURITY FIX N28 (2026-12-03): the main.exe check was skipped for a fixed Webzen office IP. Off:
+	// behind a proxy/NAT that happened to have this address, any client would skip the check.
+	if( 0 && strcmp(gObj[aIndex].Ip_addr , "218.234.76.33") == 0 ) 
 	{
 		gObj[aIndex].CheckSumTime = 0;
 		gObj[aIndex].m_InWebzen = 1;

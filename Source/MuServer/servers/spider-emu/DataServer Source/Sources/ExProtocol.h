@@ -39,14 +39,17 @@ struct tagGUILD_INFO_STRUCT
 	char	m_szGuildName[9];
 	char	m_szGuildMaster[11];
 	//BYTE	m_btGuildType;
-	char	m_szGuildMember[MAX_MEMBER_GUILD][10];
+	// SECURITY FIX (2026-12-03) (audit N31): [10] held a 10-character name without its terminator (GetStr wrote
+	// the 11th byte into the next row / m_btConnected, and strcmp read past the row). This struct is only kept in
+	// guildsMap (never sent raw; every copy into a packet uses an explicit length), so one byte more is safe.
+	char	m_szGuildMember[MAX_MEMBER_GUILD][11];
 	//BYTE	m_btGuildStatus[MAX_MEMBER_GUILD];
 	short			m_btConnected[MAX_MEMBER_GUILD];
 	//int		m_iRivalGuild;
 	//int		m_iUnionGuild;
 	BYTE	m_Mark[32];
 	int		m_Score;
-	char	m_szGuildNotice[60];
+	char	m_szGuildNotice[61];	// SECURITY FIX (2026-12-03) (audit N31): varchar(60) + terminator (was [60])
 };
 //-----------------------------------------------------------------------------------------------------------
 

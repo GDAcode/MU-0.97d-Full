@@ -306,9 +306,25 @@ void ServerInfoReq(int aIndex, USHORT ServerCode)
 	// ----
 	_SERVER * lpServer = g_ServersConfig.GetServerByCode(ServerCode);
 	// ----
-	if (lpServer != NULL && lpServer->ServerCode == ServerCode)
+	// SECURITY FIX (2026-12-03) (audit N32): F4 03 answered for any configured code, including servers hidden
+	// with Show="0" (and empty slots with code 0) or servers that never reported load (not running). Only answer
+	// for the same servers the list (CSServerListSend97) shows: Show=true and alive in the UDP load reports.
+	if (lpServer != NULL && lpServer->ServerCode == ServerCode && lpServer->Status == false)
 	{
-		memcpy(&pMsg.IP, &lpServer->IP, strlen(lpServer->IP));
+		g_Log.LogAdd(g_Colors.Red(), "[GProtocol][ServerInfoReq] :: [%d] refused: server hidden (Show=0)", ServerCode);
+		lpServer = NULL;
+	}
+	if (lpServer != NULL && lpServer->ServerCode == ServerCode && g_UDPServerManager.getPercentByServerCode(lpServer->ServerCode) == 0xFF)
+	{
+		g_Log.LogAdd(g_Colors.Red(), "[GProtocol][ServerInfoReq] :: [%d] refused: server not alive", ServerCode);
+		lpServer = NULL;
+	}
+	if (lpServer != NULL && lpServer->ServerCode == ServerCode && lpServer->IP[0] != 0)
+	{
+		// SECURITY FIX (2026-12-03) (audit N32): IP is char[30] in the config, pMsg.IP is char[16]: copy at most 15.
+		size_t IpLen = strlen(lpServer->IP);
+		if (IpLen > sizeof(pMsg.IP) - 1) IpLen = sizeof(pMsg.IP) - 1;
+		memcpy(&pMsg.IP, &lpServer->IP, IpLen);
 		pMsg.Port = lpServer->Port;
 		// ----
 		g_ServerManager.DataSend(aIndex, (LPBYTE)&pMsg, sizeof(pMsg));

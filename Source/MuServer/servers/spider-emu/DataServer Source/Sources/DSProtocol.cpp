@@ -540,7 +540,10 @@ void JGCharacterCreateRequest(CDSManager * thisManager, int aIndex, SDHP_CREATEC
 	memcpy(szName, aRecv->Name, 10);
 	// ----
 
-	if (validateName(szName, true) != FALSE)
+	// SECURITY FIX (2026-12-03) (audit N33): validateName accepted an empty name and names of 1-3 characters.
+	// The character list (JGPGetCharList) only shows names with 4 or more characters, so such a character was
+	// created, took a slot and became invisible. Require 4..10 characters.
+	if (strlen(szName) >= 4 && strlen(szName) <= 10 && validateName(szName, true) != FALSE)
 	{
 		if (g_DbManager.ExecFormat("SELECT * FROM AccountCharacter WHERE Id='%s'", szAccountID) == true)
 		{
@@ -727,9 +730,12 @@ void JGCharDelRequest(CDSManager * thisManager, int aIndex, SDHP_CHARDELETE * aR
 			g_DbManager.GetStr("GameID4", CharName[3]);
 			g_DbManager.GetStr("GameID5", CharName[4]);
 			// ----
+			// SECURITY FIX (2026-12-03) (audit N33): case-insensitive like the SQL DELETE above (lstrcmp missed the
+			// slot when the case differed), and the UPDATE only runs when the name was found: with iIndex == 5 it
+			// built "GameID6", and a wrong slot would clear another character from the account.
 			for(iIndex = 0 ; iIndex < 5 ; iIndex++)
 			{
-				if ( lstrcmp(CharName[iIndex], szName) == 0)
+				if ( CharName[iIndex][0] != 0 && lstrcmpi(CharName[iIndex], szName) == 0)
 				{
 					break;
 				}
@@ -737,9 +743,17 @@ void JGCharDelRequest(CDSManager * thisManager, int aIndex, SDHP_CHARDELETE * aR
 			// ----
 			g_DbManager.Clear();
 			// ----
-			g_DbManager.ExecFormat("UPDATE AccountCharacter SET GameID%d=NULL WHERE Id='%s'", iIndex+1, szAccountID);
-			g_DbManager.Fetch();
-			g_DbManager.Clear();
+			if ( iIndex < 5 )
+			{
+				g_DbManager.ExecFormat("UPDATE AccountCharacter SET GameID%d=NULL WHERE Id='%s'", iIndex+1, szAccountID);
+				g_DbManager.Fetch();
+				g_DbManager.Clear();
+			}
+			else
+			{
+				g_Log.LogAdd(g_Colors.Red(), "[DSProtocol][JGCharDelRequest] :: %s not found in AccountCharacter of %s, slot not cleared",
+					szName, szAccountID);
+			}
 			// ----
 		}
 		else

@@ -454,6 +454,14 @@ void PMoveProcEx(LPPMSG_MOVE lpMove, int aIndex, BOOL bClient)
 	// SECURITY FIX (2026-12-02): the start of the path must be where the character can be (see above).
 	if( bClient && MoveCheckClientPos(lpObj, lpMove->X, lpMove->Y, newTv) == FALSE )
 	{
+		// FIX (2026-12-03): the client has already closed a shop when it sends a path (see CGTalkRequestRecv);
+		// a refused path must end it on the server too, as an accepted one does below.
+		if( lpObj->m_IfState.use && lpObj->m_IfState.type == I_SHOP )
+		{
+			lpObj->TargetShopNumber = -1;
+			lpObj->m_IfState.type   = 0;
+			lpObj->m_IfState.use    = 0;
+		}
 		MoveResyncClient(lpObj);
 		return;
 	}

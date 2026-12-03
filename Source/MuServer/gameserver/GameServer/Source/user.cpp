@@ -696,7 +696,7 @@ void gObjCharZeroSet(int aIndex)
 	lpObj->m_BossGoldDerconMapNumber = -1;
 
 	lpObj->TargetNumber			= 0;
-	lpObj->TargetShopNumber		= 0;
+	lpObj->TargetShopNumber		= -1;	// SECURITY FIX N13 (2026-12-03): 0 is a valid shop
 	lpObj->WarehouseMoney		= 0;
 	lpObj->WarehouseSave	    = FALSE;
 	lpObj->WarehouseLock        = 255;
@@ -983,6 +983,7 @@ BOOL gObjSetCharacter(BYTE *lpdata, int aIndex)
 	{
 		LogAdd("error-L1 : ChaosBox Init error %s %d", __FILE__, __LINE__);
 	}
+	lpObj->ChaosLock = FALSE;	// SECURITY FIX (2026-12-03): a mix left waiting on the DataServer does not carry over (audit N4)
 
 	lpObj->m_PosNum     = 0;
 	lpObj->Level		= lpMsg->Level;
@@ -1394,9 +1395,16 @@ BOOL gObjCanItemTouch(LPOBJECTSTRUCT lpObj)
 
 // 0.96.40 (0x0045DAD0): in the binary the function has the second argument, the use type. With
 // penalty 8 only types 6 and 8 pass. The item callers still use the one-argument version.
+extern BOOL gEventChipItemLocked(int aIndex);
+
 BOOL gObjCanItemTouch(LPOBJECTSTRUCT lpObj, int type)
 {
 	if( (lpObj->Penalty&PENALTY_ITEMDONTTOUCH) == PENALTY_ITEMDONTTOUCH )
+	{
+		return FALSE;
+	}
+	// SECURITY FIX N8 (2026-12-03): a Rena/Stone is being registered on the Event Server (ProtocolEventChip.cpp)
+	if( gEventChipItemLocked(lpObj->m_Index) )
 	{
 		return FALSE;
 	}

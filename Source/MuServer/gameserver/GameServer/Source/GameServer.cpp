@@ -48,7 +48,11 @@ extern CDirPath		gDirPath;
 #define MTIME_300			1005	// 300 ms: MoveMonsterProc
 #define MTIME_500			1006	// 500 ms: MonsterAndMsgProc
 #define MTIME_MIN			1007	// 10 s: cDBSMng.Connect
-#define MTIME_DBSGUILDLISTREQUEST	1008	// 1 s, uma vez: DGGuildListRequest
+#define MTIME_DBSGUILDLISTREQUEST	1008
+// SECURITY FIX N17 (2026-12-03): safe shutdown (saves every character before the window closes).
+#define MTIME_SAFECLOSE		1009
+#define SAFECLOSE_MAX_WAIT	(30*1000)	// gives up waiting for the players to be saved after 30 s
+#define SAFECLOSE_FLUSH		(3*1000)	// then 3 s more so the DataServer/JoinServer sockets flush the saves	// 1 s, uma vez: DGGuildListRequest
 
 
 // Global Variables:
@@ -304,6 +308,66 @@ void CGPCharacterMapJoinRequest(LPPMSG_CHARMAPJOIN lpMsg, int aIndex);
 void TestDSSend();
 
 extern int gCurConnectUser;
+
+// SECURITY FIX N17 (2026-12-03): before, WM_CLOSE (Stop.bat's taskkill too) opened "GameServer close?" and
+// waited for a click; Stop.bat then killed it with /f after 15 s, and DestroyWindow never saved anyone anyway
+// (GameMainFree does not save the characters). Now closing disconnects every player (gObjDel saves the
+// character on the DataServer and logs the account out on the JoinServer, which sets ConnectStat = 0), keeps
+// the message loop running so the sockets flush the saves, and only then destroys the window.
+// The confirmation stays for the X button, Alt+F4 and File > Exit; a plain WM_CLOSE (taskkill) does not ask.
+static int   gSafeCloseState = 0;	// 0 = running, 1 = waiting for the players, 2 = flushing
+static DWORD gSafeCloseTime  = 0;
+
+static int GameServerOnlineCharacters()
+{
+	int count = 0;
+	for( int n=ALLOC_USEROBJECTSTART; n<MAX_OBJECT; n++ )
+	{
+		if( gObj[n].Connected > 0 && gObj[n].Type == OBJTYPE_CHARACTER ) count++;
+	}
+	return count;
+}
+
+static void GameServerBeginSafeClose(HWND hWnd)
+{
+	if( gSafeCloseState != 0 ) return;
+	gSafeCloseState = 1;
+	gSafeCloseTime  = GetTickCount();
+	LogAddC(LOGC_RED, "[Close] Saving %d character(s) and closing the GameServer...", GameServerOnlineCharacters());
+	gObjAllDisconnect();
+	SetTimer(hWnd, MTIME_SAFECLOSE, 250, NULL);
+}
+
+static void GameServerSafeCloseTimer(HWND hWnd)
+{
+	if( gSafeCloseState == 1 )
+	{
+		int online = GameServerOnlineCharacters();
+		if( online == 0 || GetTickCount()-gSafeCloseTime > SAFECLOSE_MAX_WAIT )
+		{
+			if( online > 0 ) LogAddC(LOGC_RED, "[Close] %d character(s) still online after %d s", online, SAFECLOSE_MAX_WAIT/1000);
+			gSafeCloseState = 2;
+			gSafeCloseTime  = GetTickCount();
+		}
+	}
+	else if( gSafeCloseState == 2 )
+	{
+		if( GetTickCount()-gSafeCloseTime > SAFECLOSE_FLUSH )
+		{
+			KillTimer(hWnd, MTIME_SAFECLOSE);
+			LogAddC(LOGC_RED, "[Close] Characters saved, closing.");
+			DestroyWindow(hWnd);
+		}
+	}
+}
+
+static BOOL GameServerAskClose()
+{
+	// 0.96.40 (GsWndProc 0x0048FD80): with gLanguage 3 closes without asking
+	if( gLanguage == 3 ) return TRUE;
+	return MessageBox(ghWnd, "GameServer close?", "Close", MB_YESNO) == IDYES;
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	int wmId, wmEvent;
@@ -334,8 +398,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 #endif
 				   DialogBox(hInst, (LPCTSTR)IDD_ABOUTBOX, hWnd, (DLGPROC)About);
 				   break;
-				case IDM_EXIT:				   
-				   SendMessage(hWnd, WM_CLOSE, 0,0);
+				case IDM_EXIT:
+				   if( GameServerAskClose() ) GameServerBeginSafeClose(hWnd);	// SECURITY FIX N17
 				   break;
 				case ID_MENU_DISPLAYER :
 					{
@@ -470,6 +534,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		case WM_TIMER :
 			switch( wParam )
 			{
+			case MTIME_SAFECLOSE :	// SECURITY FIX N17
+				GameServerSafeCloseTimer(hWnd);
+				break;
 			case 100 :
 #if (GS_UI_ZONEEMU == 1)
 				if( ZoneGsTimerPaint(hWnd) ) break;	// #115: log and viewport in the new window
@@ -587,16 +654,17 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			}
 			break;
+		case WM_SYSCOMMAND :
+			// SECURITY FIX N17 (2026-12-03): X button / Alt+F4 ask first, then close saving everyone.
+			if( (wParam & 0xFFF0) == SC_CLOSE )
+			{
+				if( GameServerAskClose() ) GameServerBeginSafeClose(hWnd);
+				break;
+			}
+			return DefWindowProc(hWnd, message, wParam, lParam);
 		case WM_CLOSE :
-			// 0.96.40 (GsWndProc 0x0048FD80): with gLanguage 3 closes without asking
-			if( gLanguage == 3 )
-			{
-				DestroyWindow(hWnd);
-			}
-			else if( MessageBox(ghWnd, "GameServer close?", "Close", MB_YESNO) == IDYES ) 
-			{
-				DestroyWindow(hWnd);
-			}
+			// SECURITY FIX N17 (2026-12-03): taskkill (Stop.bat) and internal closes: save everyone, no dialog.
+			GameServerBeginSafeClose(hWnd);
 			break;
 		case WM_KEYDOWN :
 			switch( wParam )

@@ -132,6 +132,18 @@ static void WinModeLoadSettings(void)
     g_iIniWidth  = GetPrivateProfileIntA("Window", "Width",  0, WINMODE_INI);
     g_iIniHeight = GetPrivateProfileIntA("Window", "Height", 0, WINMODE_INI);
 
+#ifdef CUSTOM_FIX_SETTINGS_RANGE
+    // CUSTOM (CUSTOM_FIX_SETTINGS_RANGE): Width / Height outside 320x240 .. 7680x4320 are ignored (as if absent):
+    // huge values overflow the size of the screenshot buffer (SaveScreen). Audit C14. SECURITY FIX (2026-12-03).
+    if (g_iIniWidth < 320 || g_iIniWidth > 7680 || g_iIniHeight < 240 || g_iIniHeight > 4320)
+    {
+        if (g_iIniWidth != 0 || g_iIniHeight != 0)
+            g_ErrorReport.Write("> [DEV_WINDOW_MODE] Settings.ini %dx%d out of range, ignored.\r\n", g_iIniWidth, g_iIniHeight);
+        g_iIniWidth  = 0;
+        g_iIniHeight = 0;
+    }
+#endif
+
     // <- ResolutionInit (resolution.cpp): the resolution list of the options menu.
     ResolutionBuildList();
 
@@ -929,6 +941,18 @@ bool WinModeIsWindowed(void)
 bool WinModeIsBorderless(void)
 {
     return g_bBorderless;
+}
+
+// FIX (2026-12-03, found in game): ReceiveTalk (0x004301BE), ReceiveTrade (0x00432C35) and SendCharacterWalkPath
+// (0x004904B7) call SetCursorPos with a client-area coordinate. In a window the cursor landed outside the game
+// (on the desktop) and the next click took the focus away from it; converted to the screen, it still jumped to
+// another place every time an NPC / shop / trade window opened or closed. The cursor now stays where the
+// player left it, as with the SpdMu97x DLL, which swallowed these calls (SPD_CURSOR_FIX). The game reads the
+// real cursor position on the next frame, so nothing else changes.
+void WinModeSetCursorPos(int x, int y)
+{
+    (void)x;
+    (void)y;
 }
 
 #endif // DEV_WINDOW_MODE

@@ -203,6 +203,66 @@ void DataSendEventChip(char* pMsg, int size)
 // 0.96.40 (0x00429FC0, 0x95): registers an EventChip. Type 0 sends the Rena (14/21 level 0) to the Event
 // Server (0x02), Type 1 the Stone (14/21 level 1, 0x06). Without the S5.4 trade/chaos check and without
 // type 4.
+// SECURITY FIX N8 (2026-12-03): the Rena/Stone being registered. The Event Server answers later, and the answer used to
+// delete whatever was at that position: moving the item away right after 0x95 got it counted AND kept,
+// as many times as wanted (and could delete another player's item if the slot was reused). While the
+// answer is pending (up to EVENTCHIP_LOCK_MS) the player's items cannot be touched (gObjCanItemTouch),
+// and the answer only deletes the same item (position, type, serial) of the same account.
+#define EVENTCHIP_LOCK_MS	15000
+static struct
+{
+	BOOL	Active;
+	DWORD	Tick;
+	BYTE	Pos;
+	short	Type;
+	DWORD	Serial;
+	char	Account[MAX_IDSTRING+1];
+} s_EventChipPending[MAX_OBJECT];
+
+BOOL gEventChipItemLocked(int aIndex)
+{
+	if( aIndex < 0 || aIndex > MAX_OBJECT-1 ) return FALSE;
+	if( s_EventChipPending[aIndex].Active == FALSE ) return FALSE;
+	if( GetTickCount() - s_EventChipPending[aIndex].Tick > EVENTCHIP_LOCK_MS ) return FALSE;
+	return TRUE;
+}
+
+static void EventChipPendingSet(int aIndex, int Pos, CItem * sitem)
+{
+	s_EventChipPending[aIndex].Active = TRUE;
+	s_EventChipPending[aIndex].Tick   = GetTickCount();
+	s_EventChipPending[aIndex].Pos    = (BYTE)Pos;
+	s_EventChipPending[aIndex].Type   = (short)sitem->m_Type;
+	s_EventChipPending[aIndex].Serial = sitem->m_Number;
+	memcpy(s_EventChipPending[aIndex].Account, gObj[aIndex].AccountID, MAX_IDSTRING);
+	s_EventChipPending[aIndex].Account[MAX_IDSTRING] = 0;
+}
+
+// The answer is for this connected player, and the item registered is still there. Clears the pending state.
+static BOOL EventChipPendingTake(int aIndex, int Pos, const char * szUID)
+{
+	if( aIndex < 0 || aIndex > MAX_OBJECT-1 ) return FALSE;
+	if( gObjIsConnectedGP(aIndex) == FALSE ) return FALSE;
+	if( s_EventChipPending[aIndex].Active == FALSE ) return FALSE;
+	s_EventChipPending[aIndex].Active = FALSE;
+
+	char szAcc[MAX_IDSTRING+1];
+	memcpy(szAcc, szUID, MAX_IDSTRING);
+	szAcc[MAX_IDSTRING] = 0;
+	if( strcmp(szAcc, gObj[aIndex].AccountID) != 0 || strcmp(s_EventChipPending[aIndex].Account, gObj[aIndex].AccountID) != 0 )
+		return FALSE;
+	if( Pos != s_EventChipPending[aIndex].Pos || Pos < 0 || Pos >= MAX_INVENTORY )
+		return FALSE;
+
+	CItem * it = &gObj[aIndex].pInventory[Pos];
+	if( !it->IsItem() || it->m_Type != s_EventChipPending[aIndex].Type || it->m_Number != s_EventChipPending[aIndex].Serial )
+	{
+		LogAddTD("[EventChip] [%s][%s] registered item is no longer at %d: not deleted", gObj[aIndex].AccountID, gObj[aIndex].Name, Pos);
+		return FALSE;
+	}
+	return TRUE;
+}
+
 void GCRegEventChipRecv(LPBYTE aRecv, int aIndex)
 {
 	LPPMSG_REGEVENTCHIP lpMsg = (LPPMSG_REGEVENTCHIP)aRecv;
@@ -258,6 +318,7 @@ void GCRegEventChipRecv(LPBYTE aRecv, int aIndex)
 			pMsg.iINDEX = aIndex;
 			pMsg.Pos = (BYTE)Pos;
 			strcpy(pMsg.szUID, lpObj->AccountID);
+			EventChipPendingSet(aIndex, Pos, sitem);	// SECURITY FIX N8 (2026-12-03)
 			DataSendEventChip((char*)&pMsg, sizeof(pMsg));
 		}
 		else
@@ -281,6 +342,7 @@ void GCRegEventChipRecv(LPBYTE aRecv, int aIndex)
 			pMsg.iINDEX = aIndex;
 			pMsg.iPosition = (BYTE)Pos;
 			strcpy(pMsg.szUID, lpObj->AccountID);
+			EventChipPendingSet(aIndex, Pos, sitem);	// SECURITY FIX N8 (2026-12-03)
 			DataSendEventChip((char*)&pMsg, sizeof(pMsg));
 			LogAddTD("[Stone] [%s][%s] Register Stone (Stone Pos:%d, Serial:%d)", lpObj->AccountID, lpObj->Name, lpMsg->ChipPos, sitem->m_Number);
 		}
@@ -464,10 +526,14 @@ void EGResultRegEventChip(LPBYTE aRecv)
 
 	PHeadSetB((LPBYTE)&Result, 0x95, sizeof(Result));
 
+	// SECURITY FIX N8 (2026-12-03): iINDEX came unchecked from the Event Server; only the pending item is deleted
+	if( lpMsg->iINDEX < 0 || lpMsg->iINDEX > MAX_OBJECT-1 ) return;
 	LPOBJECTSTRUCT lpObj = &gObj[lpMsg->iINDEX];
 	int aIndex = lpMsg->iINDEX;
+	BOOL bItemOk = EventChipPendingTake(aIndex, lpMsg->Pos, lpMsg->szUID);
+	if( gObjIsConnectedGP(aIndex) == FALSE ) return;
 
-	if( lpMsg->bSUCCESS == 0 )
+	if( lpMsg->bSUCCESS == 0 || bItemOk == FALSE )
 	{
 		Result.ChipCount = -1;
 		LogAddTD("[EventChip] [%s][%s] RegEventServer Fail (RegEventchip) %d", lpObj->AccountID, lpObj->Name, lpMsg->Pos);
@@ -582,10 +648,14 @@ void EGRecvRegStone(LPBYTE aRecv)
 
 	PHeadSetB((LPBYTE)&Result, 0x95, sizeof(Result));
 
+	// SECURITY FIX N8 (2026-12-03): iINDEX came unchecked from the Event Server; only the pending item is deleted
+	if( lpMsg->iINDEX < 0 || lpMsg->iINDEX > MAX_OBJECT-1 ) return;
 	LPOBJECTSTRUCT lpObj = &gObj[lpMsg->iINDEX];
 	int aIndex = lpMsg->iINDEX;
+	BOOL bItemOk = EventChipPendingTake(aIndex, lpMsg->iPosition, lpMsg->szUID);
+	if( gObjIsConnectedGP(aIndex) == FALSE ) return;
 
-	if( lpMsg->bSUCCESS )
+	if( lpMsg->bSUCCESS && bItemOk )
 	{
 		Result.ChipCount = (short)lpMsg->iStoneCount;
 		gObjInventoryDeleteItem(aIndex, lpMsg->iPosition);

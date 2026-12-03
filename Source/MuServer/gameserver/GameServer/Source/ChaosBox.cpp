@@ -626,7 +626,7 @@ BOOL PegasiaChaosMix(LPOBJECTSTRUCT lpObj)
 
 		ItemSerialCreateSend(lpObj->m_Index, 255, 0, 0, MAKE_ITEMNUM(13,3), 0, 255, 1, 0, Option3, -1, 0);
 		gObjInventoryCommit(lpObj->m_Index);
-		lpObj->ChaosLock = FALSE;
+		// lpObj->ChaosLock = FALSE;	// SECURITY FIX (2026-12-03): kept until the item arrives from the DataServer (ItemSerialCreateRecv); released here, the ingredients could be taken out of the box before they were deleted (audit N4)
 		LogAddTD("[DinorantMix] [%s][%s] CBMix Success %d Money : %d-%d", lpObj->AccountID, lpObj->Name, lpObj->ChaosSuccessRate, lpObj->Money, nChaosNeedMoney);
 		return TRUE;
 	}
@@ -712,7 +712,7 @@ BOOL CircleChaosMix(LPOBJECTSTRUCT lpObj)
 
 		ItemSerialCreateSend(lpObj->m_Index, 255, 0, 0, MAKE_ITEMNUM(13,15), Level, 255, 1, 0, 0, -1, 0);
 		gObjInventoryCommit(lpObj->m_Index);
-		lpObj->ChaosLock = FALSE;
+		// lpObj->ChaosLock = FALSE;	// SECURITY FIX (2026-12-03): kept until the item arrives from the DataServer (ItemSerialCreateRecv); released here, the ingredients could be taken out of the box before they were deleted (audit N4)
 		LogAddTD("[CircleMix] [%s][%s] CBMix Success %d Money : %d-%d", lpObj->AccountID, lpObj->Name, lpObj->ChaosSuccessRate, lpObj->Money, nChaosNeedMoney);
 		return TRUE;
 	}
@@ -842,7 +842,7 @@ BOOL WingChaosMix(LPOBJECTSTRUCT lpObj)
 
 		ItemSerialCreateSend(lpObj->m_Index, 255, 0, 0, MAKE_ITEMNUM(12,3)+WingNum, 0, 0, 0, Option2, Option3, -1, NOption);
 		gObjInventoryCommit(lpObj->m_Index);
-		lpObj->ChaosLock = FALSE;
+		// lpObj->ChaosLock = FALSE;	// SECURITY FIX (2026-12-03): kept until the item arrives from the DataServer (ItemSerialCreateRecv); released here, the ingredients could be taken out of the box before they were deleted (audit N4)
 		LogAddTD("[WingMix] [%s][%s] CBMix Success %d Money : %d-%d", lpObj->AccountID, lpObj->Name, lpObj->ChaosSuccessRate, lpObj->Money, nChaosNeedMoney);
 		return TRUE;
 	}

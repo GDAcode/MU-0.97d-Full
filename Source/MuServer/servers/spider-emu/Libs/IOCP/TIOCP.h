@@ -95,6 +95,7 @@ private:
 	char				m_Name[30];
 	UINT				m_AddedCount;
 	bool				m_IsOneIpPerCon;
+	UINT				m_MaxConPerIp;	// SECURITY FIX (2026-12-03) (audit N5): max simultaneous connections per IP (0 = no limit)
 public:
 	IOCP();
 	~IOCP();
@@ -116,6 +117,7 @@ public:
 	int		ServerAdd(int aIndex, SOCKET Socket, char * Ip);
 	void	ServerDel(int aIndex);
 	int		ServerSerachByIP(char * Ip);
+	int		ServerCountByIP(char * Ip);	// SECURITY FIX (2026-12-03) (audit N5)
 	// ----
 	VVOID	OnError(const char * szMessage, ...){};
 	VVOID	OnMessage(const char * szMessage, ...){};
@@ -139,6 +141,13 @@ public:
 	// 127.0.0.1 by default; only the ConnectServer stays on 0.0.0.0. NULL or empty keeps the current value.
 	void inline		setBindIp(const char * Ip){if(Ip != NULL && Ip[0] != 0){memset(m_szBindIp,0,sizeof(m_szBindIp));strncpy(m_szBindIp,Ip,sizeof(m_szBindIp)-1);}};
 	void inline		setIsOneConPerIP(bool status){m_IsOneIpPerCon = status;};
+	// SECURITY FIX (2026-12-03) (audit N5): per-IP connection cap, only set by the ConnectServer. The JoinServer and
+	// DataServer receive several connections from 127.0.0.1 (GameServers) and keep the default 0 (no limit).
+	void inline		setMaxConPerIP(UINT Max){m_MaxConPerIp = Max;};
+	// SECURITY FIX (2026-12-03) (audit N30): lets timer threads take the same lock the receive path holds
+	// while it runs the packet handlers (RecvWorker keeps m_GSync locked around OnRecv).
+	void inline		LockRecv(){m_GSync.Lock();};
+	void inline		UnlockRecv(){m_GSync.Unlock();};
 	void inline		setName(char * Name){memset(m_Name,0,sizeof(m_Name));memcpy(m_Name,Name,sizeof(m_Name));};
 	SOCKET inline	getSocket(int aIndex){return m_Server[aIndex].m_Socket;};
 	bool inline		isConnected(int aIndex){if(m_Server[aIndex].m_State > SS_CLOSED)return true;else return false;};

@@ -586,6 +586,13 @@ BOOL RecvDataParse(LPPER_IO_CONTEXT	lpIOContext, int uIndex)
 			}
 			lOfs += size;
 			lpIOContext->nSentBytes -= size;
+			// SECURITY FIX N9 (2026-12-03): the socket was closed while handling this packet
+			// (e.g. bad serial); stop parsing the rest of the buffer.
+			if( gObj[uIndex].m_socket == INVALID_SOCKET )
+			{
+				lpIOContext->nSentBytes = 0;
+				break;
+			}
 			if( lpIOContext->nSentBytes <= 0 ) break;
 		}
 		else

@@ -52,6 +52,13 @@ void GCReqmoveDevilSquare(LPBYTE aRecv, int aIndex)
 
 	LPOBJECTSTRUCT lpObj = &gObj[aIndex];
 
+	// SECURITY FIX (2026-12-03): not with trade, vault or chaos box open: m_IfState is zeroed on entry and
+	// they would be left without their save/undo (audit N3). The client comes here from the event NPC.
+	if( lpObj->m_IfState.use && (lpObj->m_IfState.type == I_TRADE || lpObj->m_IfState.type == I_WAREHOUSE || lpObj->m_IfState.type == I_CHAOSBOX) )
+	{
+		return;
+	}
+
 	LogAddTD("[DevilSquare] [%s][%s] Request Move DevilSquare [%d][%d][%d]",
 		   lpObj->AccountID, lpObj->Name, lpObj->Class, lpObj->Level, cSquareNumber+1);
 

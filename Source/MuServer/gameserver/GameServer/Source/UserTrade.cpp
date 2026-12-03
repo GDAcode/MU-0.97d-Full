@@ -273,6 +273,12 @@ BYTE gObjInventoryTradeMove(LPOBJECTSTRUCT lpObj, BYTE source, BYTE target)
 	{
 		return 0xFF;
 	}
+	// SECURITY FIX N24 (2026-12-03): quest items cannot be traded (checked on the real item, not on the
+	// item info sent by the client)
+	if( lpObj->pInventory[source].m_QuestItem )
+	{
+		return 0xFF;
+	}
 	
 	if( lpObj->TargetNumber < 0 ) return 0xFF;
 	// 거래가 취소되거나 거래중이 아니라면 아이템을 옮길수 없다.

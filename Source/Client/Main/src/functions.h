@@ -1833,3 +1833,10 @@ void RenderRepairInfo(int sx, int sy, ITEM* ip, bool Sell);
 // with (iTargetX, iTargetY, CheckSkill) if CheckSkill != -1. 3 arguments (`add esp, 0xc` at
 // 0x004F1C53); the 3rd is the index in CharacterAttribute->Skill[]. ZzzInventory.cpp.
 void RenderSkillInfo(int x, int y, int SkillIndex);
+
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+// CUSTOM (CUSTOM_FIX_RECV_BOUNDS, src/Custom/Custom.h): size of the packet being dispatched and how many entries
+// of a list fit in it (WSclient.cpp). SECURITY FIX (2026-12-03).
+extern int g_iRecvPacketSize;
+int RecvFitCount(int Count, int Offset, int EntrySize, int MaxCount);
+#endif

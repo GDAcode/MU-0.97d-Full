@@ -296,6 +296,8 @@
 // Names: WSclient.cpp from 5.2 and Ghidra. Body: 0.97d binary.
 
 #include "stdafx.h"
+#include "Dev/Dev.h"
+#include "Dev/WinMode.h"   // WinModeSetCursorPos
 #include "Net/wsclientinline.h"
 #include "Net/wsctlc.h"
 #include "Utilities/Log/ErrorReport.h"
@@ -303,6 +305,64 @@
 #include "Winmain.h"
 #include "Quest/CSQuest.h"
 #include "UIControls.h"
+
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+// CUSTOM (CUSTOM_FIX_RECV_BOUNDS): size of the packet being dispatched (see Custom.h). The handlers keep their
+// original signatures; ProtocolRecvDispatch writes this before the switch. Outside the dispatch (no packet) it is
+// 0, so every capped count becomes 0.
+int g_iRecvPacketSize = 0;
+
+// How many entries of EntrySize bytes, starting at Offset, fit in the packet - capped by Count and by MaxCount.
+int RecvFitCount(int Count, int Offset, int EntrySize, int MaxCount)
+{
+    if (Count < 0)
+        Count = 0;
+    int Room = g_iRecvPacketSize - Offset;
+    int Fit = (Room > 0 && EntrySize > 0) ? Room / EntrySize : 0;
+    if (Count > Fit)
+        Count = Fit;
+    if (MaxCount >= 0 && Count > MaxCount)
+        Count = MaxCount;
+    return Count;
+}
+
+// Caps, in the private copy of the packet, the count byte of the list packets whose handlers re-read the count
+// from the packet on every iteration (audit C10: the viewport loops read past the packet). Offsets are the ones
+// the handlers use, whatever the header (C1 / C2). The count of the item viewport (0x20, stride 8 or 9) is capped
+// with stride 8; the extra byte stays inside the padding of the copy.
+static void RecvClampListCount(int HeadCode, BYTE* ReceiveBuffer)
+{
+    BYTE* pCount = NULL;
+    int Offset = 0;
+    int Entry = 0;
+
+    switch (HeadCode)
+    {
+    case 0x12: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 0x20; break;    // players
+    case 0x13: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 0x0C; break;    // monsters
+    case 0x14: pCount = &ReceiveBuffer[3]; Offset = 4; Entry = 2;    break;    // delete characters
+    case 0x1F: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 0x16; break;    // summons
+    case 0x20: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 8;    break;    // ground items
+    case 0x21: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 2;    break;    // delete ground items
+    case 0x31: pCount = &ReceiveBuffer[5]; Offset = 6; Entry = 5;    break;    // chest / chaos box list
+    case 0x44: pCount = &ReceiveBuffer[3]; Offset = 4; Entry = 1;    break;    // party life
+    case 0x45: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 0x16; break;    // transformed monsters
+    case 0x5A: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 0x2A; break;    // guild marks
+    case 0x5B: pCount = &ReceiveBuffer[4]; Offset = 5; Entry = 4;    break;    // viewport guilds
+    case 0xF3:
+        if (((ReceiveBuffer[0] == 0xC1) ? ReceiveBuffer[3] : ReceiveBuffer[4]) == 0x10)
+        {
+            pCount = &ReceiveBuffer[5]; Offset = 6; Entry = 5;                  // inventory list
+        }
+        break;
+    }
+
+    if (pCount != NULL)
+    {
+        *pCount = (BYTE)RecvFitCount(*pCount, Offset, Entry, -1);
+    }
+}
+#endif
 
 // Defined further below (the binary inlines it at several points); declared here for
 // ReceiveViewportCreatePlayer.
@@ -527,6 +587,30 @@ void ReceiveServerList(BYTE* ReceiveBuffer)
     }
 
     BYTE* Entry = ReceiveBuffer + 6;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00423420 - Count capped by the packet size; an entry whose group is past
+    // the table (Index >= 480) or whose group is already full (MAX_SERVER_LOW) is skipped (audit C1).
+    // SECURITY FIX (2026-12-03).
+    int iFit = RecvFitCount(Count, 6, 4, -1);
+    m_iTotalServer = iFit;
+    for (int i = 0; i < iFit; i++, Entry += 4)
+    {
+        WORD Index = *(WORD*)Entry;
+        int  Group = Index / 20;
+        int  Slot = (Group == 12) ? 24 : 23 - Group;
+        if (Group > 23 || ServerList[Slot].Number >= MAX_SERVER_LOW)
+        {
+            continue;
+        }
+        if (Group == 12)
+            strcpy(ServerList[24].Name, GlobalText[559]);
+        else
+            strcpy(ServerList[Slot].Name, GlobalText[540 + Group]);
+        ServerList[Slot].Server[ServerList[Slot].Number].Index   = Index;
+        ServerList[Slot].Server[ServerList[Slot].Number].Percent = Entry[2];
+        ServerList[Slot].Number++;
+    }
+#else
     for (int i = 0; i < Count; i++)
     {
         WORD Index = *(WORD*)Entry;
@@ -549,6 +633,7 @@ void ReceiveServerList(BYTE* ReceiveBuffer)
         ServerList[Slot].Number++;
         Entry += 4;
     }
+#endif
 }
 
 // @ 0x00423570 - F4 03 (5.2 name): game server address. Out-of-line copy (dead code, no
@@ -1141,6 +1226,28 @@ void ReceiveRevival(BYTE* ReceiveBuffer)
 // in Unlock (2824 per packet in the normal case).
 void ReceiveSkillList(BYTE* ReceiveBuffer)
 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00426000 - a position outside Skill[20] is dropped and Count is capped by the
+    // packet size (audit C9). The 0x40-byte memset of the list stays as in the original. SECURITY FIX (2026-12-03).
+    if (ReceiveBuffer[4] == 0xFF || ReceiveBuffer[4] == 0xFE)
+    {
+        if (ReceiveBuffer[5] < 20)
+            CharacterAttribute->Skill[ReceiveBuffer[5]] = (ReceiveBuffer[4] == 0xFF) ? 0 : ReceiveBuffer[6];
+    }
+    else
+    {
+        memset(CharacterAttribute->Skill, 0, 0x40);
+
+        int Count = RecvFitCount(ReceiveBuffer[4], 5, 3, -1);
+        BYTE* Entry = ReceiveBuffer + 5;
+        for (; Count > 0; Count--)
+        {
+            if (Entry[0] < 20)
+                CharacterAttribute->Skill[Entry[0]] = Entry[1];
+            Entry += 3;
+        }
+    }
+#else
     if (ReceiveBuffer[4] == 0xFF)
     {
         CharacterAttribute->Skill[ReceiveBuffer[5]] = 0;
@@ -1163,6 +1270,7 @@ void ReceiveSkillList(BYTE* ReceiveBuffer)
             Entry += 3;
         }
     }
+#endif
 
     CharacterAttribute->SkillNumber = 0;
     for (int i = 0; i < 20; i++)
@@ -1411,6 +1519,52 @@ void ReceiveChatKey(BYTE* ReceiveBuffer)
 // Differences from 5.2, all from the binary: without CUIMng::AddServerMsg nor EnableUse = 0; the guild
 // notice goes straight to g_GuildNotice. Original bug preserved: sprintf with no limit into Text[100].
 void ReceiveNotice(BYTE* ReceiveBuffer)
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+// CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00427010 - the text is copied with a limit and always terminated (200 bytes:
+// CreateWhisper formats "ID: Text" into 256); the guild notice is cut to 120 (g_GuildNotice has 128 per line) and
+// formatted with a limit into Text (audit C6). SECURITY FIX (2026-12-03).
+{
+    char Text[100];
+    char Notice[200 + 1];
+
+    int Len = g_iRecvPacketSize - 4;
+    if (Len < 0)
+        Len = 0;
+    if (Len > 200)
+        Len = 200;
+    memcpy(Notice, ReceiveBuffer + 4, Len);
+    Notice[Len] = '\0';
+
+    BYTE Result = ReceiveBuffer[3];
+    if (Result == 0)
+    {
+        CreateNotice(Notice, 0);
+        return;
+    }
+
+    if (Result == 1)
+    {
+        CreateWhisper(DAT_05D9B3AC, Notice, 1);
+        return;
+    }
+
+    if (Result == 2)
+    {
+        Notice[120] = '\0';
+        _snprintf(Text, sizeof(Text) - 1, GlobalText[483], Notice);
+        Text[sizeof(Text) - 1] = '\0';
+        CreateNotice(Text, 1);
+
+        if (strlen(Notice) > 14)
+        {
+            CutText(Notice, g_GuildNotice[1], g_GuildNotice[0], strlen(Notice));
+            return;
+        }
+        strcpy(g_GuildNotice[0], Notice);
+        g_GuildNotice[1][0] = '\0';
+    }
+}
+#else
 {
     char Text[100];
 
@@ -1443,6 +1597,7 @@ void ReceiveNotice(BYTE* ReceiveBuffer)
         g_GuildNotice[1][0] = '\0';
     }
 }
+#endif
 
 // @ 0x004270E0 - DecodeMovePath (own name, no direct equivalent in 5.2): decodes the path of a move packet into
 // c->PathX / PathY. Dead code (no caller). Path[0] & 0xF = count - 1; with count > 1 stores
@@ -2222,6 +2377,25 @@ void ReceiveCreateSummonViewport(BYTE* ReceiveBuffer)
             c->Level = 1;
         }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): the name (packet name + DAT_0824C8E8 + old ID) is built with a limit and
+        // written only up to GuildMarkIndex: ID[11] plus Unknown1CC, the room the original monster names already
+        // spill into (CreateMonster). The original strcat went on over GuildMarkIndex, Key and BodyPart (audit
+        // C13; reachable by another player through his name). SECURITY FIX (2026-12-03).
+        {
+            const int Room = FIELD_OFFSET(CHARACTER, GuildMarkIndex) - FIELD_OFFSET(CHARACTER, ID);
+            char Saved[Room];
+            char Name[Room * 2 + 8];
+            memcpy(Saved, c->ID, Room - 1);
+            Saved[Room - 1] = 0;
+            memcpy(Name, Entry + 0xB, 10);
+            Name[10] = 0;
+            strncat(Name, DAT_0824C8E8, sizeof(DAT_0824C8E8) - 1);
+            strcat(Name, Saved);
+            Name[Room - 1] = 0;
+            memcpy((char*)c + FIELD_OFFSET(CHARACTER, ID), Name, strlen(Name) + 1);
+        }
+#else
         char Saved[100];
         strcpy(Saved, c->ID);
         *(BYTE*)(c->ID + 10) = 0;
@@ -2230,6 +2404,7 @@ void ReceiveCreateSummonViewport(BYTE* ReceiveBuffer)
         *(WORD*)(c->ID + 8) = *(WORD*)(Entry + 0x13);
         strcat(c->ID, DAT_0824C8E8);
         strcat(c->ID, Saved);
+#endif
 
         if (CreateFlag != 0)
         {
@@ -3652,7 +3827,11 @@ void ReceiveTalk(BYTE* ReceiveBuffer, BOOL bEncrypted)
     unsigned int y = (unsigned int)(WindowHeight * MouseY) / 480;
     int t = MouseX * 260 / 640;
     unsigned int x = (unsigned int)(t * WindowWidth) / 640;
+#ifdef DEV_WINDOW_MODE
+    WinModeSetCursorPos(x, y);      // FIX (2026-12-03): the cursor is not moved (Dev/WinMode.cpp)
+#else
     SetCursorPos(x, y);
+#endif
 }
 
 // @ 0x00430200 - head code 0x32 (Ghidra name; ReceiveBuy in 5.2): result of the purchase. Out-of-line copy (dead
@@ -3945,6 +4124,19 @@ void ReceiveDurability(BYTE* ReceiveBuffer)
     {
         int Index = ReceiveBuffer[3] - 12;
         ITEM_ATTRIBUTE* Attributes = ItemAttribute;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x2A - slot outside InventoryItems[64], empty cell (Type -1 would read
+        // ItemAttribute[-1]) or an item that spills past the grid is dropped (audit C2). SECURITY FIX (2026-12-03).
+        {
+            if (Index >= 64)
+                return;
+            int Type = InventoryItems[Index].Type;
+            if (Type < 0 || Type >= MAX_ITEM)
+                return;
+            if (Index % 8 + Attributes[Type].Width > 8 || Index / 8 + Attributes[Type].Height > 8)
+                return;
+        }
+#endif
         int y = 0;
         if (Attributes[InventoryItems[Index].Type].Height > 0)
         {
@@ -4002,6 +4194,15 @@ void ReceiveHelperItem(BYTE* ReceiveBuffer, BOOL bEncrypted)
         return;
     }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004317F0 - AbilityTime has 2 entries: any other index is dropped (audit C9).
+    // SECURITY FIX (2026-12-03).
+    if (ReceiveBuffer[3] > 1)
+    {
+        EnableUse = 0;
+        return;
+    }
+#endif
     *(WORD*)((BYTE*)CharacterAttribute + 0x2A + ReceiveBuffer[3] * 2) = (WORD)(*(WORD*)(ReceiveBuffer + 4) * 0x18);
 
     if (ReceiveBuffer[3] == 1)
@@ -4143,7 +4344,11 @@ void ReceiveTradeResult(BYTE* ReceiveBuffer)
     unsigned int y = (unsigned int)(WindowHeight * MouseY) / 480;
     int t = MouseX * 260 / 640;
     unsigned int x = (unsigned int)(t * WindowWidth) / 640;
+#ifdef DEV_WINDOW_MODE
+    WinModeSetCursorPos(x, y);      // FIX (2026-12-03): the cursor is not moved (Dev/WinMode.cpp)
+#else
     SetCursorPos(x, y);
+#endif
 
     char Name[11];
     memcpy(Name, ReceiveBuffer + 4, 10);
@@ -4469,7 +4674,13 @@ void ReceivePartyResult(BYTE* ReceiveBuffer)
 // (overflows Party). No memory protection.
 void ReceivePartyList(BYTE* ReceiveBuffer)
 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00433C60 - Count capped by the packet size and by Party[16] (audit C4).
+    // SECURITY FIX (2026-12-03).
+    int Count = RecvFitCount(ReceiveBuffer[4], 5, 0x18, 16);
+#else
     int Count = ReceiveBuffer[4];
+#endif
 
     PartyNumber = Count;
     if (Count <= 0)
@@ -4602,13 +4813,24 @@ void ReceiveGuildResult(BYTE* ReceiveBuffer)
 // (Number) counts; the not-connected Server goes as 0xFF in m_Server and in the 3rd argument.
 void ReceiveGuildList(BYTE* ReceiveBuffer)
 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00433EB0 - Count capped by the packet size and by GuildList (audit C5).
+    // SECURITY FIX (2026-12-03).
+    int GuildCount = RecvFitCount(ReceiveBuffer[5], 0x10, 0xC, 1120 / (int)sizeof(GUILDLIST_TEXT));
+    DAT_083A93F8 = GuildCount;
+#else
     DAT_083A93F8 = ReceiveBuffer[5];
+#endif
     int Score = *(int*)&ReceiveBuffer[8];
     DAT_083A93FC = (Score < 0) ? 0 : Score;
     g_pGuildListBox->Clear();
 
     int i = 0;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    if (GuildCount != 0)
+#else
     if (ReceiveBuffer[5] != 0)
+#endif
     {
         BYTE* pSrc = ReceiveBuffer + 0x10;
         GUILDLIST_TEXT* pDst = (GUILDLIST_TEXT*)GuildList;
@@ -4625,7 +4847,11 @@ void ReceiveGuildList(BYTE* ReceiveBuffer)
             g_pGuildListBox->AddText(pDst->m_szID, Number, (BYTE)Server);
             i++;
             pDst++;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        } while (i < GuildCount);
+#else
         } while (i < (int)ReceiveBuffer[5]);
+#endif
     }
 }
 
@@ -5450,6 +5676,14 @@ void ReceiveServerCommand(BYTE* ReceiveBuffer)
     {
         BYTE Value = ReceiveBuffer[5];
         int idx = (Value < 0x14) ? (Value + 0x28A) : (Value + 0x32A);
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 810 + Value reaches 1065; GlobalText has MAX_GLOBAL_TEXT (1000) entries
+        // (audit C12). SECURITY FIX (2026-12-03).
+        if (idx >= MAX_GLOBAL_TEXT)
+        {
+            break;
+        }
+#endif
         ShowMessageBoxCustom(GlobalText[idx]);
         break;
     }
@@ -5462,6 +5696,14 @@ void ReceiveServerCommand(BYTE* ReceiveBuffer)
     case 4:
         break;
     case 5:
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): g_DialogScript has MAX_DIALOG (200) entries; the index goes to 255
+        // (audit C12). SECURITY FIX (2026-12-03).
+        if (ReceiveBuffer[5] >= MAX_DIALOG)
+        {
+            break;
+        }
+#endif
         PopUpDialogScriptWin(ReceiveBuffer[5]);
         break;
     case 6:
@@ -5597,7 +5839,14 @@ void ReceiveDevilSquareRank(BYTE* ReceiveBuffer)
         SetMatchPlayerResult(ReceiveBuffer[3], ReceiveBuffer + 5);
         return;
     }
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00436030 - SetMatchResult copies Arg1 * 24 bytes into DAT_088A6E18
+    // (0x108 bytes = 11 entries); the count is capped by the packet size and by the buffer (audit C3).
+    // SECURITY FIX (2026-12-03).
+    SetMatchResult(RecvFitCount(ReceiveBuffer[4], 5, 24, 0x108 / 24), ReceiveBuffer[3], ReceiveBuffer + 5);
+#else
     SetMatchResult(ReceiveBuffer[4], ReceiveBuffer[3], ReceiveBuffer + 5);
+#endif
 }
 
 // @ 0x00436070 - head code 0x9A (C1): server response to the entry request. Closes everything (gInventoryOpen = 0,
@@ -5893,7 +6142,13 @@ void ReceiveServerImmigration(BYTE* ReceiveBuffer)
 // CSQuest::setQuestLists with the hero's class (Hero->Class, +0x1BC). No memory protection.
 void ReceiveQuestHistory(BYTE* ReceiveBuffer)
 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00436950 - setQuestLists copies num bytes into m_byQuestList[50]: num capped
+    // by the packet size and by the list (audit C7). SECURITY FIX (2026-12-03).
+    g_csQuest.setQuestLists(ReceiveBuffer + 4, RecvFitCount(ReceiveBuffer[3], 4, 1, MAX_QUESTS / 4), Hero->Class);
+#else
     g_csQuest.setQuestLists(ReceiveBuffer + 4, ReceiveBuffer[3], Hero->Class);
+#endif
 }
 
 // @ 0x00436980 - head code 0xA1: state of a quest. [3] quest index (stores in m_byCurrQuestIndex),
@@ -5907,6 +6162,14 @@ void ReceiveQuestState(BYTE* ReceiveBuffer)
     BYTE byQuestIndex = ReceiveBuffer[3];
     BYTE byState = ReceiveBuffer[4];
     BYTE* pQuestList = g_csQuest.m_byQuestList;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x00436980 - quest index outside m_Quest[MAX_QUESTS] (and so index >> 2 outside
+    // m_byQuestList[50]) is dropped (audit C7). SECURITY FIX (2026-12-03).
+    if (byQuestIndex >= MAX_QUESTS)
+    {
+        return;
+    }
+#endif
 
     g_csQuest.m_byCurrQuestIndex = byQuestIndex;
     *(pQuestList + (byQuestIndex >> 2)) = byState;
@@ -5924,6 +6187,13 @@ void ReceiveQuestResult(BYTE* ReceiveBuffer)
     {
         BYTE byQuestIndex = ReceiveBuffer[3];
         BYTE* pQuestList = g_csQuest.m_byQuestList;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004369B0 - same test as ReceiveQuestState (audit C7). SECURITY FIX (2026-12-03).
+        if (byQuestIndex >= MAX_QUESTS)
+        {
+            return;
+        }
+#endif
 
         g_csQuest.m_byCurrQuestIndex = byQuestIndex;
         *(pQuestList + (byQuestIndex >> 2)) = ReceiveBuffer[5];
@@ -6238,6 +6508,29 @@ void ProtocolRecvDispatch(void)
         }
         // else: unknown header - Size and HeadCode from the previous iteration (original bug, see above).
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+        // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004384E8 - an unknown header is dropped instead of being dispatched with
+        // the Size / HeadCode of the previous packet. The packet goes to a zeroed buffer with room to spare, so
+        // whatever a handler reads past its end is 0 and stays inside the buffer; g_iRecvPacketSize is the size the
+        // handlers cap their counts with. SECURITY FIX (2026-12-03).
+        else
+        {
+            continue;
+        }
+        {
+            static BYTE s_bySafe[MAX_RECVBUF + 0x800];
+            if (Size < 0)
+                Size = 0;
+            if (Size > MAX_RECVBUF)
+                Size = MAX_RECVBUF;
+            memmove(s_bySafe, ReceiveBuffer, Size);
+            memset(s_bySafe + Size, 0, sizeof(s_bySafe) - Size);
+            ReceiveBuffer = s_bySafe;
+            g_iRecvPacketSize = Size;
+            RecvClampListCount(HeadCode, ReceiveBuffer);
+        }
+#endif
+
 #ifdef ORACLE_TRACE
         // DEV (ORACLE_TRACE): the packet as the switch below sees it (already decrypted, rebuilt as C1/C2).
         // Size is the decrypted size: a malformed C3/C4 can make it pass the end of byDec, so the record is
@@ -6267,7 +6560,23 @@ void ProtocolRecvDispatch(void)
         {
             int Key = (ReceiveBuffer[3] << 8) + ReceiveBuffer[4];
             CHARACTER* c = &CharactersClient[FindCharacterIndexByKey(Key)];
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+            // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): the text goes with a limit and a terminator (CHAT::Text is 256 per
+            // line; a C2 packet would carry thousands of bytes). Audit C6. SECURITY FIX (2026-12-03).
+            {
+                char ChatText[MAX_CHAT_SIZE + 1];
+                int Len = g_iRecvPacketSize - 5;
+                if (Len < 0)
+                    Len = 0;
+                if (Len > MAX_CHAT_SIZE)
+                    Len = MAX_CHAT_SIZE;
+                memcpy(ChatText, ReceiveBuffer + 5, Len);
+                ChatText[Len] = '\0';
+                CreateChat(c->ID, ChatText, c, 0, -1);
+            }
+#else
             CreateChat(c->ID, (char*)(ReceiveBuffer + 5), c, 0, -1);
+#endif
             break;
         }
         case 0x02:  // inlined ReceiveChatWhisper
@@ -6945,7 +7254,14 @@ void ProtocolRecvDispatch(void)
                 {
                     BuxConvert(ReceiveBuffer + 5, 30);
                     CurrentProtocolState = RECEIVE_CONFIRM_PASSWORD_SUCCESS;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): copy with the limit of DAT_05D9B24C[32] (audit C8).
+                    // SECURITY FIX (2026-12-03).
+                    strncpy(DAT_05D9B24C, (char*)(ReceiveBuffer + 5), 31);
+                    DAT_05D9B24C[31] = '\0';
+#else
                     strcpy(DAT_05D9B24C, (char*)(ReceiveBuffer + 5));
+#endif
                 }
                 break;
             case 0x04:  // inlined ReceiveConfirmPassword2 (table 0x0043ACB4, only 0..3)
@@ -6954,7 +7270,14 @@ void ProtocolRecvDispatch(void)
                 case 1:
                     BuxConvert(ReceiveBuffer + 5, 10);
                     CurrentProtocolState = RECEIVE_CONFIRM_PASSWORD2_SUCCESS;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): copy with a limit - the packet carries 10 bytes (BuxConvert
+                    // above); 31 + terminator, well inside DAT_055C50E0 (audit C8). SECURITY FIX (2026-12-03).
+                    strncpy(DAT_055C50E0, (char*)(ReceiveBuffer + 5), 31);
+                    DAT_055C50E0[31] = '\0';
+#else
                     strcpy(DAT_055C50E0, (char*)(ReceiveBuffer + 5));
+#endif
                     break;
                 case 0:
                     CurrentProtocolState = 0x41;

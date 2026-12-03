@@ -1809,6 +1809,7 @@ void ItemSerialCreateRecv(LPSDHP_ITEMCREATERECV lpMsg)
 		if( lpObj->m_IfState.type != I_CHAOSBOX )
 		{
 			LogAdd("error-L2: ChaosBox not used.");
+			lpObj->ChaosLock = FALSE;	// SECURITY FIX (2026-12-03): the mix is over even with the box closed (audit N4)
 			return;
 		}
 		pMsg.h.c		= PMHC_BYTE;

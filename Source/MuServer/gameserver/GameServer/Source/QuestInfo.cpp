@@ -105,6 +105,13 @@ BOOL CQuestInfo::LoadQuestInfo(char* filename)
 			{
 				Token = (*GetToken)();
 				int QuestIndex = (int)TokenNumber;
+				// SECURITY FIX N35 (2026-12-03): the index and the step/condition counts come from the file and were never bounded
+				if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )
+				{
+					MsgBox("Quest Info Read Fail: index out of range");
+					fclose(SMDFile);
+					return FALSE;
+				}
 				QuestInfo[QuestIndex].QuestIndex = QuestIndex;
 
 				Token = (*GetToken)();
@@ -114,7 +121,8 @@ BOOL CQuestInfo::LoadQuestInfo(char* filename)
 				QuestInfo[QuestIndex].QuestStartSubType = (int)TokenNumber;
 
 				Token = (*GetToken)();
-				strcpy(QuestInfo[QuestIndex].Name, TokenString);
+				strncpy(QuestInfo[QuestIndex].Name, TokenString, sizeof(QuestInfo[QuestIndex].Name)-1);	// SECURITY FIX N35 (2026-12-03)
+				QuestInfo[QuestIndex].Name[sizeof(QuestInfo[QuestIndex].Name)-1] = 0;
 
 				QuestInfo[QuestIndex].QuestSubInfoCount = 0;
 
@@ -125,6 +133,12 @@ BOOL CQuestInfo::LoadQuestInfo(char* filename)
 					Token = (*GetToken)();
 					if(Token==NAME && strcmp("end",TokenString)==NULL)
 						break;
+					if( index >= MAX_QUEST_SUBINFO )	// SECURITY FIX N35 (2026-12-03)
+					{
+						MsgBox("Quest Info Read Fail: index out of range");
+						fclose(SMDFile);
+						return FALSE;
+					}
 
 					QuestInfo[QuestIndex].QuestSubInfo[index].QuestType = (int)TokenNumber;
 					Token = (*GetToken)();	QuestInfo[QuestIndex].QuestSubInfo[index].NeedType = (int)TokenNumber;
@@ -159,6 +173,13 @@ BOOL CQuestInfo::LoadQuestInfo(char* filename)
 			{
 				Token = (*GetToken)();
 				int QuestIndex = (int)TokenNumber;
+				// SECURITY FIX N35 (2026-12-03): the index and the step/condition counts come from the file and were never bounded
+				if( QuestIndex < 0 || QuestIndex >= MAX_QUEST )
+				{
+					MsgBox("Quest Info Read Fail: index out of range");
+					fclose(SMDFile);
+					return FALSE;
+				}
 
 				while(1)
 				{
@@ -166,6 +187,13 @@ BOOL CQuestInfo::LoadQuestInfo(char* filename)
 
 					Token = (*GetToken)();
 					if(Token==NAME && strcmp("end",TokenString)==NULL) break;
+
+					if( index >= MAX_QUEST_CONDITION )	// SECURITY FIX N35 (2026-12-03)
+					{
+						MsgBox("Quest Info Read Fail: index out of range");
+						fclose(SMDFile);
+						return FALSE;
+					}
 
 					QuestInfo[QuestIndex].QuestCondition[index].Index = (int)TokenNumber;
 
@@ -367,9 +395,12 @@ BYTE CQuestInfo::QuestClearConditionCheck(LPOBJECTSTRUCT lpObj, int QuestIndex)
 	int subquestcount = lpQuestInfo->QuestSubInfoCount;
 	LPQUEST_SUB_INFO lpSubInfo;
 
+	BOOL bAnySubquest = FALSE;	// SECURITY FIX N22 (2026-12-03)
+
 	for( int subquest = 0; subquest < subquestcount; subquest++ )
 	{
 		lpSubInfo = GetSubquestInfo(lpObj, lpQuestInfo, subquest);
+		if( lpSubInfo ) bAnySubquest = TRUE;
 
 		if( lpSubInfo && lpSubInfo->QuestType == 1 )
 		{
@@ -381,6 +412,10 @@ BYTE CQuestInfo::QuestClearConditionCheck(LPOBJECTSTRUCT lpObj, int QuestIndex)
 			}
 		}
 	}
+
+	// SECURITY FIX N22 (2026-12-03): no step of this quest is for the character's class: nothing to complete (before, it passed with no condition and the quest was marked done, unlocking the next ones).
+	if( bAnySubquest == FALSE )
+		return 0xFF;
 
 	return 0;
 }
@@ -400,9 +435,12 @@ BYTE CQuestInfo::QuestRunConditionCheck(LPOBJECTSTRUCT lpObj, int QuestIndex)
 	LPQUEST_SUB_INFO lpSubInfo;
 	LPQUEST_CONDITION lpCondition;
 
+	BOOL bAnySubquest = FALSE;	// SECURITY FIX N22 (2026-12-03)
+
 	for( int subquest = 0; subquest < subquestcount; subquest++ )
 	{
 		lpSubInfo = GetSubquestInfo(lpObj, lpQuestInfo, subquest);
+		if( lpSubInfo ) bAnySubquest = TRUE;
 
 		if( lpSubInfo )
 		{
@@ -427,6 +465,10 @@ BYTE CQuestInfo::QuestRunConditionCheck(LPOBJECTSTRUCT lpObj, int QuestIndex)
 			}
 		}
 	}
+
+	// SECURITY FIX N22 (2026-12-03): no step for this class: the quest cannot be accepted.
+	if( bAnySubquest == FALSE )
+		return 0xFF;
 
 	return 0;
 }

@@ -283,11 +283,25 @@ void CGPartyRequestResultRecv(LPPMSG_PARTYREQUESTRESULT lpMsg, int aIndex)	// 0x
 	if( PacketCheckTime(&gObj[aIndex]) == FALSE ) return;
 
 	number = MAKEWORD(lpMsg->NumberL, lpMsg->NumberH);
-	if( number < 0 || number > MAX_OBJECT-1 ) return; 
+	if( number < 0 || number > MAX_OBJECT-1 ) return;
 
 	// 접속중이 아니거나 종료 중 이라면.
-	if( gObjIsConnected(&gObj[aIndex]) == FALSE ) 
+	if( gObjIsConnected(&gObj[aIndex]) == FALSE )
 	{
+		return;
+	}
+
+	// SECURITY FIX N11 (2026-12-03): the answer must match a real pending invite. Before, it was enough for
+	// both players to have any party window open, so a player could force himself into someone's party.
+	// Now: 'number' must have invited aIndex (PartyTargetUser), the two must point at each other
+	// (TargetNumber) and whoever accepts must not be in a party. A mismatched packet touches nobody.
+	if( number == aIndex ||
+		gObj[number].PartyTargetUser != aIndex ||
+		gObj[aIndex].TargetNumber != number ||
+		gObj[number].TargetNumber != aIndex ||
+		gObj[aIndex].PartyNumber >= 0 )
+	{
+		LogAdd("[Party] [%s] invalid party answer for index %d", gObj[aIndex].Name, number);
 		return;
 	}
 	// OK를 눌렀다면..

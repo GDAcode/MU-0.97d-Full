@@ -113,7 +113,7 @@ public:
 			memcpy(m_szTemp, m_szMsg , m_MsgOutLen);
 			m_szTemp[(m_MsgOutLen >= 0 && m_MsgOutLen < MAX_DB_TEXT_LEN) ? m_MsgOutLen : (MAX_DB_TEXT_LEN - 1)] = 0;	// SECURITY FIX (2026-12-02)
 			// ----
-			OnError(m_szTemp);
+			OnError("%s", m_szTemp);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 		}
 		else m_SQLErrorCount = 1;
 		// ----
@@ -133,7 +133,7 @@ public:
 			memcpy(m_szTemp, m_szMsg , m_MsgOutLen);
 			m_szTemp[(m_MsgOutLen >= 0 && m_MsgOutLen < MAX_DB_TEXT_LEN) ? m_MsgOutLen : (MAX_DB_TEXT_LEN - 1)] = 0;	// SECURITY FIX (2026-12-02)
 			// ----
-			OnError(m_szTemp);
+			OnError("%s", m_szTemp);	// SECURITY FIX (2026-12-03): the text is data, never the printf format (a % from a player crashed the server)
 		}
 		else m_SQLErrorCount = 1;
 		// ----

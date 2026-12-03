@@ -3240,6 +3240,38 @@ void ClearInventory(void)
     }
 }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+// CUSTOM (CUSTOM_FIX_RECV_BOUNDS): number of cells of each item grid (globals.cpp), for the slot tests of
+// InsertItemIntoInterface / WarehouseInsertItem / DeleteItemSlot (audit C2). Unknown grid: -1 (not tested).
+// SECURITY FIX (2026-12-03).
+static int ItemGridCells(ITEM* Inventory)
+{
+    if (Inventory == InventoryItems)
+        return 64;
+    if (Inventory == DAT_083A4E98)
+        return 120;
+    if (Inventory == DAT_083A4600 || Inventory == DAT_083A6EF0 || Inventory == DAT_083A8B70 || Inventory == DAT_083112E0)
+        return 32;
+    return -1;
+}
+
+// Does an item of ItemType fit at cell Base of a grid of Cells cells and Columns columns (8 in all of them)?
+static bool ItemFitsInGrid(int Base, int ItemType, int Columns, int Cells)
+{
+    if (Base < 0 || Columns <= 0 || ItemType < 0 || ItemType >= MAX_ITEM)
+        return false;
+    if (Cells < 0)
+        return true;
+    ITEM_ATTRIBUTE* p = &ItemAttribute[ItemType];
+    int Column = Base % Columns;
+    int Row    = Base / Columns;
+    int Rows   = Cells / Columns;
+    int w = p->Width ? p->Width : 1;
+    int h = p->Height ? p->Height : 1;
+    return Column + w <= Columns && Row + h <= Rows;
+}
+#endif
+
 // @ 0x004C77D0 - inserts the packet item (Item = the 4 bytes) into the chest DAT_083A4E98 (8 x 15 grid): writes
 // the item into each Width x Height cell starting at Index. Type 0xFF (empty): does nothing.
 //
@@ -3252,6 +3284,11 @@ void WarehouseInsertItem(int Index, BYTE* Item)
     int Type = ItemGetTypeFromBytes(Item);
     if (Type == 0xFF)
         return;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): slot outside the chest (8 x 15) or item past its edge is dropped (audit C2).
+    if (!ItemFitsInGrid(Index, Type, 8, 120))
+        return;
+#endif
 
     ITEM_ATTRIBUTE* p = &ItemAttribute[Type];
 
@@ -3561,6 +3598,30 @@ void InsertItemIntoInterface(ITEM* Inventory, int Width, int Height, int Index, 
     int Type = ItemGetTypeFromBytes(Item);
     if (Type == 0xFF)
         return;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004C7D50 - the slot comes from the packet: outside the grid (or an item that
+    // spills past its edge) is dropped. Equipment: 0..11; bag: Index - 12 in the 8 x 8 grid; other grids: Index in
+    // Width x Height (and inside the real array). Audit C2. SECURITY FIX (2026-12-03).
+    {
+        int Cells = Width * Height;
+        int RealCells = ItemGridCells(Inventory);
+        if (RealCells >= 0 && RealCells < Cells)
+            Cells = RealCells;
+        if (Index < 0)
+            return;
+        if (Inventory == InventoryItems)
+        {
+            if (Index >= 12 && !ItemFitsInGrid(Index - 12, Type, Width, Cells))
+                return;
+            if (Index < 12 && (Type < 0 || Type >= MAX_ITEM))
+                return;
+        }
+        else if (!ItemFitsInGrid(Index, Type, Width, Cells))
+        {
+            return;
+        }
+    }
+#endif
 
     if (Inventory == InventoryItems)
     {
@@ -3678,6 +3739,19 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
         return;
     }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004C84F0 - the slot comes from the packet: outside the grid is dropped; the
+    // cells erased below are also kept inside it (audit C2). SECURITY FIX (2026-12-03).
+    int iGridCells = ItemGridCells(Inventory);
+    {
+        int Slot = (Inventory == InventoryItems && Index >= 12) ? Index - 12 : Index;
+        if (Index < 0 || (iGridCells >= 0 && Slot >= iGridCells && !(Inventory == InventoryItems && Index < 12)))
+        {
+            return;
+        }
+    }
+#endif
+
     if (Inventory == DAT_083A4600)
     {
         BackUpYourInven(Index, Inventory);
@@ -3736,6 +3810,10 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
             {
                 for (x = pItem->Unknown3E; x < pItem->Unknown3E + w; x++)
                 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                    if (y < 0 || x < 0 || (iGridCells >= 0 && y * Width + x >= iGridCells))
+                        continue;
+#endif
                     ITEM* pCell = &Inventory[y * Width + x];
 
                     pCell->Type = -1;
@@ -3763,6 +3841,10 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
         {
             for (x = pItem->Unknown3E; x < pItem->Unknown3E + w; x++)
             {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                if (y < 0 || x < 0 || (iGridCells >= 0 && y * Width + x >= iGridCells))
+                    continue;
+#endif
                 ITEM* pCell = &Inventory[y * Width + x];
 
                 pCell->Type = -1;

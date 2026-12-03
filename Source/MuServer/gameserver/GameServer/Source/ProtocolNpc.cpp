@@ -167,6 +167,18 @@ void CGTalkRequestRecv(LPPMSG_TALKREQUEST lpMsg, int aIndex)
 	BYTE				SendByte[1024];
 	int					lOfs=0;
 
+	// FIX (2026-12-03, found in game): a shop left open on the server blocked every NPC. The client closes the
+	// shop without telling the server when the player walks away (SendCharacterWalkPath sends no C1 31 for a
+	// shop); only an accepted move packet released it (PMoveProc), so a move that was refused or ignored left
+	// I_SHOP set for good. A shop holds nothing, so asking for another NPC simply ends it.
+	if( lpObj->m_IfState.use > 0 && lpObj->m_IfState.type == I_SHOP )
+	{
+		lpObj->TargetShopNumber = -1;
+		lpObj->m_IfState.use    = 0;
+		lpObj->m_IfState.type   = 0;
+		lpObj->m_IfState.state  = 0;
+	}
+
 	// 자신이 요청하거나 거래중 일때도 
 	if( lpObj->m_IfState.use > 0 )
 	{
@@ -284,6 +296,10 @@ void CGTalkRequestRecv(LPPMSG_TALKREQUEST lpMsg, int aIndex)
 			pResult.level3     = (BYTE)gDQChaosSuccessRateLevel3;
 			pResult.level4     = (BYTE)gDQChaosSuccessRateLevel4;
 			DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
+			// SECURITY FIX (2026-12-03): the box always opens empty. Left over from a box that was not closed
+			// by 0x87, its items would also come back to the inventory with the new transaction (audit N3).
+			ChaosBoxInit(lpObj);
+			lpObj->ChaosLock = FALSE;
 			gObjInventoryTrans(lpObj->m_Index);
 
 			// 0.96.40: logs the opening and what the character has in the inventory and the vault
@@ -424,13 +440,13 @@ void CGBuyRequestRecv(LPPMSG_BUYREQUEST lpMsg, int aIndex)
 	int tShop;
 
 	// 자신이 요청하거나 거래중 일때 사기 안되게 일단막고
-	if( lpObj->m_IfState.use > 0 )
+	// SECURITY FIX N13 (2026-12-03): buying/selling needs a shop window really open on the server (the
+	// TalkRequest at the NPC sets it, with the distance and PK checks). Before, use==0 was accepted with
+	// the old TargetShopNumber, so anyone could trade from anywhere.
+	if( lpObj->m_IfState.use == 0 || lpObj->m_IfState.type != I_SHOP )
 	{
-		if( lpObj->m_IfState.type != I_SHOP )
-		{
-			DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
-			return;
-		}		
+		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
 	}
 	tShop = lpObj->TargetShopNumber;
 	
@@ -515,13 +531,13 @@ void CGSellRequestRecv(LPPMSG_SELLREQUEST lpMsg, int aIndex)
 	}
 
 	// 자신이 요청하거나 거래중 일때 팔기 안되게 막고
-	if( lpObj->m_IfState.use > 0 )
+	// SECURITY FIX N13 (2026-12-03): buying/selling needs a shop window really open on the server (the
+	// TalkRequest at the NPC sets it, with the distance and PK checks). Before, use==0 was accepted with
+	// the old TargetShopNumber, so anyone could trade from anywhere.
+	if( lpObj->m_IfState.use == 0 || lpObj->m_IfState.type != I_SHOP )
 	{
-		if( lpObj->m_IfState.type != I_SHOP )
-		{
-			DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
-			return;
-		}		
+		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
 	}
 		
 	if( PacketCheckTime(lpObj) == FALSE ) {
@@ -631,6 +647,15 @@ void CGCloseWindow(int aIndex)
 {
 	if( gObj[aIndex].m_IfState.use && gObj[aIndex].m_IfState.type )
 	{
+		// SECURITY FIX (2026-12-03): trade, vault and chaos box have their own close packets (0x3D, 0x82, 0x87),
+		// which save or undo what was moved. Clearing them here left the vault unsaved and the chaos box
+		// transaction open, so the item could be duplicated (audit N2/N3). The client never sends C1 31
+		// with these windows open.
+		if( gObj[aIndex].m_IfState.type == I_TRADE || gObj[aIndex].m_IfState.type == I_WAREHOUSE ||
+			gObj[aIndex].m_IfState.type == I_CHAOSBOX )
+		{
+			return;
+		}
 		if( gObj[aIndex].m_IfState.type == I_SHOP )
 		{
 			gObj[aIndex].TargetShopNumber = -1;
@@ -781,6 +806,21 @@ void CGModifyRequestItem(LPBYTE aRecv, int aIndex)
 	if( lpMsg->Requestpos == 1 && gObj[aIndex].Level < 50 )
 	{
 		pResult.Money = 0;
+		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
+	}
+
+	// SECURITY FIX N13 (2026-12-03): Requestpos 0 is the repair at the NPC; it needs the NPC shop window
+	// open (the player is next to the NPC). Before, it worked from anywhere and skipped the level 50 rule.
+	if( lpMsg->Requestpos > 1 )
+	{
+		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
+	}
+	if( lpMsg->Requestpos == 0 &&
+		( lpObj->m_IfState.use == 0 || lpObj->m_IfState.type != I_SHOP ||
+		  lpObj->TargetShopNumber < 0 || lpObj->TargetShopNumber > MAX_SHOP-1 ) )
+	{
 		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
 		return;
 	}

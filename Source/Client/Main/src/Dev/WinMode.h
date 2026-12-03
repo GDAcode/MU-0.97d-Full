@@ -62,6 +62,9 @@ enum eResolutionAspect
 bool WinModeIsWindowed(void);
 bool WinModeIsBorderless(void);
 
+// In place of the SetCursorPos of the NPC / shop / trade windows: the cursor is not moved (see WinMode.cpp).
+void WinModeSetCursorPos(int x, int y);
+
 // <- ResolutionChangeState (resolution.cpp). Changes resolution and/or mode in game.
 void ResolutionChangeState(bool bWindowMode, bool bBorderless, int iIndex);
 

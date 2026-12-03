@@ -76,6 +76,12 @@ bool SpaceSyntexCheck(char* string)
 bool validateName(char* name, bool allowNumbers)
 {
 	bool bReturn = true;
+	// SECURITY FIX (2026-12-03) (audit N33): an empty name passed (the loop below never ran). The minimum length
+	// for characters (4) is checked by the caller, since guild names use this too.
+	if (name == NULL || name[0] == 0)
+	{
+		return false;
+	}
 	for (int i = 0; i < strlen(name); i++)
 	{
 		int iName = (int)name[i];

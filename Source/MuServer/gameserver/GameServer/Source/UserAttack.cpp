@@ -135,6 +135,9 @@ BOOL gObjBackSpring(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj)
 		return FALSE;
 	}
 
+	// SECURITY FIX N10 (2026-12-03): RoadPathTable has 16 entries (8 directions x 2); never index past it.
+	if( lpTargetObj->Dir > 7 ) lpTargetObj->Dir &= 0x07;
+
 	if( (rand()%3)==0 )
 	{
 		if(lpTargetObj->Dir < 4 )

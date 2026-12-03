@@ -64,20 +64,48 @@ void CGate::Load(char *filename)
 		if(Token == END) break;
 		if(Token == NUMBER)
 		{
+			// SECURITY FIX N18/N35 (2026-12-03): read the line into locals and only keep it when the gate
+			// number fits the arrays (255 is the "no gate" mark in m_This) and the map exists. Before, any
+			// number wrote outside the arrays and a map >= MAX_MAP sent the player to a MapC[] out of range.
+			int iVal[9];
 			number = (int)TokenNumber;
-			m_This[number] = number;
-			Token = (*GetToken)(); m_Flag[number]		= (int)TokenNumber;
-			Token = (*GetToken)(); m_MapNumber[number]	= (int)TokenNumber;
-			Token = (*GetToken)(); m_Sx[number]			= (int)TokenNumber;
-			Token = (*GetToken)(); m_Sy[number]			= (int)TokenNumber;
-			Token = (*GetToken)(); m_Ex[number]			= (int)TokenNumber;
-			Token = (*GetToken)(); m_Ey[number]			= (int)TokenNumber;
-			Token = (*GetToken)(); m_TargetGate[number] = (int)TokenNumber;
-			Token = (*GetToken)(); m_Dir[number]		= (int)TokenNumber;
-			Token = (*GetToken)(); m_Level[number]		= (int)TokenNumber;
+			for( int k=0; k<9; k++ ) { Token = (*GetToken)(); iVal[k] = (int)TokenNumber; }
+
+			if( number < 0 || number > MAX_GATE-2 )
+			{
+				LogAdd("[%s] gate %d ignored: number out of range (0..%d)", filename, number, MAX_GATE-2);
+				continue;
+			}
+			if( iVal[1] < 0 || iVal[1] > MAX_MAP-1 )
+			{
+				LogAdd("[%s] gate %d ignored: map %d out of range (0..%d)", filename, number, iVal[1], MAX_MAP-1);
+				continue;
+			}
+			m_This[number]			= number;
+			m_Flag[number]			= iVal[0];
+			m_MapNumber[number]		= iVal[1];
+			m_Sx[number]			= iVal[2];
+			m_Sy[number]			= iVal[3];
+			m_Ex[number]			= iVal[4];
+			m_Ey[number]			= iVal[5];
+			m_TargetGate[number]	= iVal[6];
+			m_Dir[number]			= iVal[7] & 0x07;
+			m_Level[number]			= iVal[8];
 		}
 	}
 	fclose(SMDFile);
+
+	// SECURITY FIX N18 (2026-12-03): a gate whose destination does not exist is disabled.
+	for( int n=0; n<MAX_GATE; n++ )
+	{
+		if( m_This[n] == (BYTE)-1 ) continue;
+		int gt = m_TargetGate[n];
+		if( gt != 0 && m_This[gt] == (BYTE)-1 )
+		{
+			LogAdd("[%s] gate %d disabled: target gate %d does not exist", filename, n, gt);
+			m_This[n] = -1;
+		}
+	}
 	LogAdd("[%s] Gate information data load complete.", filename);
 }
 
@@ -105,6 +133,12 @@ int CGate::GetGate(int mgt, short &x, short &y, BYTE & MapNumber, BYTE & dir, sh
 	int gt = m_TargetGate[mgt];
 
 	if( gt == 0 ) gt = mgt;
+
+	// SECURITY FIX N18 (2026-12-03): the destination must exist and be on a valid map, and the walls are
+	// tested on the destination map (before, on whatever map the caller passed in: usually the current one).
+	if( IsGate(gt) == FALSE ) return -1;
+	if( m_MapNumber[gt] > MAX_MAP-1 ) return -1;
+	MapNumber = m_MapNumber[gt];
 	int tx, ty;
 	int loopcount=10;
 	BYTE attr;

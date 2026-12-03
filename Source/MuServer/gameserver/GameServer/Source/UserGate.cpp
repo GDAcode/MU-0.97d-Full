@@ -188,6 +188,11 @@ BOOL gObjMoveGate(int aIndex, int gt)
 
 	lpObj->m_MoveGateNumber = (BYTE)gt;
 	result = gGateC.GetGate(gt, x, y, mapNumber, dir, level);
+	// SECURITY FIX N18 (2026-12-03): never move the player to a map outside MapC[].
+	if( result >= 0 && MapNumberCheck(mapNumber) == FALSE )
+	{
+		result = -1;
+	}
 	if( result < 0 )
 	{
 		LogAdd("error : %d (%s %d)", result, __FILE__, __LINE__);

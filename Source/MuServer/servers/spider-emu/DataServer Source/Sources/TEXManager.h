@@ -59,7 +59,9 @@ public:
 	~CEXManager(void);
 	// ----
 	void	Init();
-	void	Disconnect		(int aIndex){ServerDel(aIndex);};
+	// SECURITY FIX (2026-12-03) (audit N30): was ServerDel, which freed the slot but left the socket open
+	// (same fix as the ConnectServer on 2026-12-02). The slot is freed when the close completes.
+	void	Disconnect		(int aIndex){CloseClient(aIndex);};
 	// ----
 	void	OnError			(const char * szMessage, ...);
 	void	OnMessage		(const char * szMessage, ...);

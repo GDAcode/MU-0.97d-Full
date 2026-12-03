@@ -193,6 +193,108 @@ void JoinServerLogin(int aIndex, SDHP_SERVERINFO * lpMsg)
 }
 //-------------------------------------------------------------------------------------------------------------------------------------------
 
+// SECURITY FIX N20 (2026-12-03): limit wrong passwords. Before, nothing limited the attempts (the GameServer
+// closes after 3 errors, but reconnecting was enough). Now each account and each IP has a counter: too many
+// wrong passwords inside the window blocks new logins (even with the right password) for a while.
+#define LOGIN_FAIL_SLOTS		1024
+#define LOGIN_FAIL_WINDOW		(5*60*1000)		// counting window
+#define LOGIN_FAIL_BLOCKTIME	(5*60*1000)		// block length
+#define LOGIN_FAIL_MAX_ACCOUNT	5				// wrong passwords per account inside the window
+#define LOGIN_FAIL_MAX_IP		10				// wrong passwords per IP inside the window
+
+struct LOGIN_FAIL_ENTRY
+{
+	char	szKey[20];		// "A:<account>" or "I:<ip>"
+	DWORD	dwFirstFail;
+	DWORD	dwBlockUntil;
+	int		iCount;
+	bool	bUsed;
+};
+
+class CLoginFailLimiter
+{
+public:
+	CLoginFailLimiter()		{ InitializeCriticalSection(&m_cs); memset(m_Entry, 0, sizeof(m_Entry)); }
+	~CLoginFailLimiter()	{ DeleteCriticalSection(&m_cs); }
+
+	bool IsBlocked(const char * szKey)
+	{
+		bool bBlocked = false;
+		EnterCriticalSection(&m_cs);
+		LOGIN_FAIL_ENTRY * lpEntry = Find(szKey, false);
+		if(lpEntry != NULL && lpEntry->dwBlockUntil != 0)
+		{
+			if((int)(lpEntry->dwBlockUntil - GetTickCount()) > 0)
+			{
+				bBlocked = true;
+			}
+			else
+			{
+				lpEntry->bUsed = false;
+			}
+		}
+		LeaveCriticalSection(&m_cs);
+		return bBlocked;
+	}
+
+	void AddFail(const char * szKey, int iMax)
+	{
+		EnterCriticalSection(&m_cs);
+		LOGIN_FAIL_ENTRY * lpEntry = Find(szKey, true);
+		DWORD dwNow = GetTickCount();
+		if(lpEntry->iCount == 0 || (dwNow - lpEntry->dwFirstFail) > LOGIN_FAIL_WINDOW)
+		{
+			lpEntry->dwFirstFail	= dwNow;
+			lpEntry->iCount			= 0;
+			lpEntry->dwBlockUntil	= 0;
+		}
+		lpEntry->iCount++;
+		if(lpEntry->iCount >= iMax)
+		{
+			lpEntry->dwBlockUntil = (dwNow + LOGIN_FAIL_BLOCKTIME) | 1;
+		}
+		LeaveCriticalSection(&m_cs);
+	}
+
+	void Reset(const char * szKey)
+	{
+		EnterCriticalSection(&m_cs);
+		LOGIN_FAIL_ENTRY * lpEntry = Find(szKey, false);
+		if(lpEntry != NULL) lpEntry->bUsed = false;
+		LeaveCriticalSection(&m_cs);
+	}
+
+private:
+	LOGIN_FAIL_ENTRY * Find(const char * szKey, bool bCreate)
+	{
+		int iFree = -1, iOldest = 0;
+		DWORD dwNow = GetTickCount();
+		for(int n = 0; n < LOGIN_FAIL_SLOTS; n++)
+		{
+			if(m_Entry[n].bUsed == false)
+			{
+				if(iFree < 0) iFree = n;
+				continue;
+			}
+			if(_stricmp(m_Entry[n].szKey, szKey) == 0) return &m_Entry[n];
+			if((dwNow - m_Entry[n].dwFirstFail) > (dwNow - m_Entry[iOldest].dwFirstFail) || m_Entry[iOldest].bUsed == false)
+				iOldest = n;
+		}
+		if(bCreate == false) return NULL;
+		int iSlot = (iFree >= 0) ? iFree : iOldest;	// table full: reuse the oldest entry
+		memset(&m_Entry[iSlot], 0, sizeof(LOGIN_FAIL_ENTRY));
+		strncpy(m_Entry[iSlot].szKey, szKey, sizeof(m_Entry[iSlot].szKey)-1);
+		m_Entry[iSlot].bUsed = true;
+		return &m_Entry[iSlot];
+	}
+
+	CRITICAL_SECTION	m_cs;
+	LOGIN_FAIL_ENTRY	m_Entry[LOGIN_FAIL_SLOTS];
+};
+
+static CLoginFailLimiter g_LoginFailLimiter;
+//-------------------------------------------------------------------------------------------------------------------------------------------
+
 void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 {
 	char	szAccountID[11]		= {0};
@@ -201,6 +303,8 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 	char	szTemp[100]			= {0};
 	char	JoominNumber[14]	= {0};
 	char	szSnoNumb[256]		= {0};	// GetStr copies without a limit: the column (255) fits
+	char	szFailKeyAcc[20]	= {0};
+	char	szFailKeyIp[20]		= {0};
 	DWORD	dwAccKey			= {0};
 	// ----
 	int		Number				= lpMsg->Number;
@@ -222,7 +326,24 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 	   (SQLSyntexCheck(szPass) == true)			&&
 	   (SpaceSyntexCheck(szAccountID) == true))
 	{																										// #
-		if(g_ServerManager.CheckUser(szAccountID) == false)
+		// SECURITY FIX N20 (2026-12-03): account or IP blocked after too many wrong passwords.
+		wsprintf(szFailKeyAcc, "A:%s", szAccountID);
+		wsprintf(szFailKeyIp, "I:%s", szIp);
+		if(g_LoginFailLimiter.IsBlocked(szFailKeyAcc) == true || g_LoginFailLimiter.IsBlocked(szFailKeyIp) == true)
+		{
+			g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][JGPAccountRequest] :: Login blocked (too many wrong passwords) - ID : %s IP : %s",
+				szAccountID, szIp);
+			// ----
+			Result = (UCHAR)eIDPASSRESULT_TEMPBLOCK;
+		}
+		// SECURITY FIX N15 (2026-12-03): a blank password is never accepted.
+		else if(szPass[0] == 0)
+		{
+			g_Log.LogAdd(g_Colors.BlueViolet(), "[GProtocol][JGPAccountRequest] :: Blank password refused - ID : %s", szAccountID);
+			// ----
+			Result = (UCHAR)eIDPASSRESULT_BADPASS;
+		}
+		else if(g_ServerManager.CheckUser(szAccountID) == false)
 		{																									// ##
 			if(g_DbManager.ExecFormat("SELECT * FROM MEMB_INFO WHERE memb___id='%s'", szAccountID) == true)
 			{
@@ -281,11 +402,13 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 						// ----
 						// # NORMAL Login
 						// ----
-						char szPassword[11] = {0};
+						char szPassword[64] = {0};	// GetStr copies without a limit
 						// ----
 						g_DbManager.GetStr("memb__pwd", szPassword);
 						// ----
-						if(strcmp(szPass, szPassword) == 0)
+						// SECURITY FIX N15 (2026-12-03): a NULL/blank memb__pwd matched a blank password
+						// (strcmp("", "")). An account without a password can no longer log in.
+						if(szPassword[0] != 0 && strcmp(szPass, szPassword) == 0)
 						{
 							Result = (UCHAR)eIDPASSRESULT_SUCCESS;
 						}
@@ -351,6 +474,17 @@ void JGPAccountRequest(int aIndex, SDHP_IDPASS * lpMsg)
 	// ----
 	//g_Log.LogAdd(g_Colors.Orange(), "(DEBUG) got passwd %s && compare with %s || acc %s", lpMsg->Pass,
 		//szPassword, szAccountID);
+	// ----
+	// SECURITY FIX N20 (2026-12-03): count wrong passwords and unknown accounts per account and per IP.
+	if(Result == (UCHAR)eIDPASSRESULT_BADPASS || Result == (UCHAR)eIDPASSRESULT_BADID)
+	{
+		if(szFailKeyAcc[0] != 0) g_LoginFailLimiter.AddFail(szFailKeyAcc, LOGIN_FAIL_MAX_ACCOUNT);
+		if(szFailKeyIp[0] != 0) g_LoginFailLimiter.AddFail(szFailKeyIp, LOGIN_FAIL_MAX_IP);
+	}
+	else if(Result == (UCHAR)eIDPASSRESULT_SUCCESS)
+	{
+		g_LoginFailLimiter.Reset(szFailKeyAcc);
+	}
 	// ----
 	if(Result == (UCHAR)eIDPASSRESULT_SUCCESS)
 	{

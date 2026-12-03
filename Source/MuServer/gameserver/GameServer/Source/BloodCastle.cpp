@@ -893,6 +893,7 @@ bool CBloodCastle::BloodCastleChaosMix (int iIndex, int iLEVEL)		// 블러드캐
 		// 확률이 적용되어 조합에 성공했다. => 만들어 진다.
 		int iItemType  = MAKE_ITEMNUM(13, 18);
 		ItemSerialCreateSend(iIndex, 255, 0, 0, iItemType, iLEVEL, 255, 0, 0, 0);
+		bMIX_RESULT = TRUE;	// SECURITY FIX (2026-12-03): the cloak is on its way; the caller keeps ChaosLock (audit N4)
 
 		LogAddTD("[투명망토 Mix] [%s][%s] CBMix Success %d Money : %d-%d", 
 			   gObj[iIndex].AccountID, gObj[iIndex].Name, 
@@ -911,7 +912,9 @@ bool CBloodCastle::BloodCastleChaosMix (int iIndex, int iLEVEL)		// 블러드캐
 	
 	gObjInventoryCommit(iIndex);
 	
-	return TRUE;
+	// SECURITY FIX (2026-12-03): true only when an item was requested from the DataServer (ChaosLock stays
+	// until it arrives); false when the mix ended here and the caller may release the lock (audit N4)
+	return (bMIX_RESULT == TRUE);
 }
 
 

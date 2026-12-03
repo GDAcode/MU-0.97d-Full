@@ -171,6 +171,7 @@ int gObjLevelUpPointAdd(BYTE type, LPOBJECTSTRUCT lpObj)
 		return FALSE;
 	}
 	if( lpObj->LevelUpPoint < 1 ) return FALSE;
+	if( type > 3 ) return FALSE;	// SECURITY FIX N23 (2026-12-03): an unknown stat spent a point for nothing
 
 	switch( type )
 	{

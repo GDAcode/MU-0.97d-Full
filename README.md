@@ -60,6 +60,11 @@ Two distribution patches originally made inside the `.text` segment are integrat
 3. **Run the Game:** Open `Client/main.exe`. By default, it opens in a window (configured via `Client/Settings.ini`) and connects to `127.0.0.1:44405` automatically.
    - **Test Account:** Username `test` / Password `test`.
 
+> **⚠️ Security Warning (before exposing the server)**
+> - **Delete the `test` account or change its password** (created by `MuServer/Database/create_account.sql`) before opening the server to the internet or a LAN: everyone knows `test` / `test`.
+> - The installed `MuServer/EMU/config.xml` **contains the real database password** (`<Pass>`). Do not distribute or commit it; share a copy with `<Pass>CHANGE_ME</Pass>` instead.
+> - Do not distribute the `_backup*` folders in the repository root: they are local copies and may contain the same password, logs and data.
+
 > **⚠️ CheckSum Warning**
 > The GameServer explicitly verifies the client executable. `MuServer/Data/lang/kor/CheckSum.dat` is pre-generated to match the `Client/main.exe` shipped in this repository. If you rebuild `main.exe`, the binary bytes will change, and the server will disconnect you immediately after character selection until you generate a new table for it. To fix it, run `MuServer/tools/CheckSumGen.exe`: it finds `Client/main.exe` and the table by itself, tells whether they match and rebuilds the table with one click, then restart the GameServer (source in `Source/MuServer/tools/checksum`).
 

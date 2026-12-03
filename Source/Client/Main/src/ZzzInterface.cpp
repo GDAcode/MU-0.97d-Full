@@ -638,6 +638,7 @@
 #include "Net/wsclientinline.h" // CStreamPacketEngine (the packets C1 18 / 24 / 11 of MoveHero)
 #include "Quest/CSQuest.h"      // g_csQuest (SendCharacterWalkPath)
 #include "Dev/Dev.h"            // DEV_WINDOW_MODE (the only switch of the faithful port; see Dev.h)
+#include "Dev/WinMode.h"        // WinModeSetCursorPos
 
 
 // 0x08311138 / 0x08311140 / 0x08311144 - the strings that MoveNotices and MoveLog pass. No name: in the
@@ -4711,7 +4712,11 @@ void SendCharacterWalkPath(CHARACTER* c, OBJECT* o)
     // 0x004904B7: the division by 260 is signed (IMUL); those by 640 and 480, unsigned (MUL) - hence the
     // casts, which give the same result as the original with a negative value.
     int x = 640 * MouseX / 260;
+#ifdef DEV_WINDOW_MODE
+    WinModeSetCursorPos((unsigned int)(x * WindowWidth) / 640, (unsigned int)(MouseY * WindowHeight) / 480);   // FIX (2026-12-03): the cursor is not moved (Dev/WinMode.cpp)
+#else
     SetCursorPos((unsigned int)(x * WindowWidth) / 640, (unsigned int)(MouseY * WindowHeight) / 480);
+#endif
     MouseUpdateTimeMax = 6;
     MouseLButton = 0;
 }

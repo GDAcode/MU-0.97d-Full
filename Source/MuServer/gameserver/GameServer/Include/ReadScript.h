@@ -54,8 +54,11 @@ static SMDToken GetToken()
 	case '.':	case '-':
 		ungetc(ch,SMDFile);
 		p = TempString;
+		// SECURITY FIX N35 (2026-12-03): tokens longer than the 100-byte buffers overflowed the stack/globals
 		while ( (  (ch = getc(SMDFile) ) !=EOF) && (ch=='.' || isdigit(ch) || ch=='-') )
-			*p++ = ch;
+		{
+			if( p < TempString + sizeof(TempString) - 1 ) *p++ = ch;
+		}
 		*p = 0;
 		TokenNumber = (float)atof(TempString);
 		//			sscanf(TempString," %f ",&TokenNumber);
@@ -63,7 +66,9 @@ static SMDToken GetToken()
 	case '"':
 		p = TokenString;
 		while ( (  (ch = getc(SMDFile) ) !=EOF) && (ch!='"'))// || isalnum(ch)) )
-			*p++ = ch;
+		{
+			if( p < TokenString + sizeof(TokenString) - 1 ) *p++ = ch;	// SECURITY FIX N35 (2026-12-03)
+		}
 		if (ch!='"')
 			ungetc(ch,SMDFile);
 		*p = 0;
@@ -74,7 +79,9 @@ static SMDToken GetToken()
 			p = TokenString;
 			*p++ = ch;
 			while ( (  (ch = getc(SMDFile) ) !=EOF) && (ch=='.' || ch=='_' || isalnum(ch)) )
-				*p++ = ch;
+			{
+				if( p < TokenString + sizeof(TokenString) - 1 ) *p++ = ch;	// SECURITY FIX N35 (2026-12-03)
+			}
 			ungetc(ch,SMDFile);
 			*p = 0;
 			return CurrentToken = NAME;

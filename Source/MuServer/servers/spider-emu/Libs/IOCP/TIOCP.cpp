@@ -61,6 +61,7 @@ void IOCP::SetDefaultSettings()
 	m_AddedCount	= 0;
 	m_Listen		= INVALID_SOCKET;
 	m_IsOneIpPerCon	= false;
+	m_MaxConPerIp	= 0;	// SECURITY FIX (2026-12-03) (audit N5): no limit unless the server sets one
 	// ----
 	for(int i = 0 ; i != MAX_OBJECT ; i++)
     {
@@ -472,10 +473,10 @@ bool IOCP::DataSend(int aIndex, UCHAR * lpMsg, DWORD dwSize)
 			return false;
 		}
 	}
-	else
-	{
-		lpPerSocketContext->dwIOCount ++;
-	}
+	// SECURITY FIX (2026-12-03) (audit N29): a pending send (WSA_IO_PENDING) also posts a completion, but only an
+	// immediate success was counted, so dwIOCount went negative and could not tell whether the slot still had I/O
+	// in flight. Count both cases (a failed send returned above).
+	InterlockedIncrement((LONG*)&lpPerSocketContext->dwIOCount);
 	// ----	
 	lpIoCtxt->nWaitIO = 1;
 	// ----
@@ -528,10 +529,8 @@ bool IOCP::IoSendSecond(_PER_SOCKET_CONTEXT * lpPerSocketContext)
 			return false;
 		}
 	}
-	else
-	{
-		lpPerSocketContext->dwIOCount++;
-	}
+	// SECURITY FIX (2026-12-03) (audit N29): count pending sends too (see DataSend).
+	InterlockedIncrement((LONG*)&lpPerSocketContext->dwIOCount);
 	// ----
 	lpIoCtxt->nWaitIO = 1;
 	// ----
@@ -570,10 +569,8 @@ bool IOCP::IoMoreSend(_PER_SOCKET_CONTEXT * lpPerSocketContext)
 			return false;
 		}
 	}
-	else
-	{
-		lpPerSocketContext->dwIOCount++;
-	}
+	// SECURITY FIX (2026-12-03) (audit N29): count pending sends too (see DataSend).
+	InterlockedIncrement((LONG*)&lpPerSocketContext->dwIOCount);
 	// ----
 	lpIoCtxt->nWaitIO = 1;
 	// ----
@@ -683,6 +680,15 @@ int IOCP::ServerAddSearch()
 	{
 		if(m_Server[i].m_Index == -1 )
 		{
+			// SECURITY FIX (2026-12-03) (audit N29): a slot is freed on the first error completion while the other
+			// operation (send or receive) of the old socket may still be pending. Reusing it at that moment reset the
+			// buffers under that operation, and its late completion (dwIoSize 0) then closed the NEW connection.
+			// Skip slots that still have I/O in flight; they become free when the last completion arrives.
+			if(m_Server[i].PerSocketContext != NULL && m_Server[i].PerSocketContext->dwIOCount > 0)
+			{
+				continue;
+			}
+			// ----
 			iReturn = i;
 			// ----
 			break;
@@ -755,6 +761,28 @@ int IOCP::ServerSerachByIP(char * Ip)
 }
 //-------------------------------------------------------------------------------------------------------------------------------------------
 
+// SECURITY FIX (2026-12-03) (audit N5): number of open connections from one IP (no log: called on every accept).
+int IOCP::ServerCountByIP(char * Ip)
+{
+	int iCount = 0;
+	// ----
+	for(int i = 0 ; i != MAX_OBJECT ; i++)
+	{
+		if(m_Server[i].m_State == SS_CLOSED)
+		{
+			continue;
+		}
+		// ----
+		if(strcmp(Ip, m_Server[i].m_ServerIp) == 0)
+		{
+			iCount++;
+		}
+	}
+	// ----
+	return iCount;
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------
+
 DWORD IOCP::ListenWorker(LPVOID Param)
 {
 	IOCP *	lpThis		= (IOCP *)Param;
@@ -801,11 +829,24 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 			// ----
 			memcpy(&cInAddr, &cAddr.sin_addr  , sizeof(cInAddr));
 			// ----
+			// SECURITY FIX (2026-12-03) (audit N29): the slot table was changed here without the lock the receive
+			// threads hold (m_GSync), so a completion could see a half-initialized slot, and OnConnected sent data
+			// at the same time as the receive path. Everything from the slot search to OnConnected is now locked;
+			// every "continue" below unlocks first.
+			char szAcceptIp[16] = {0};
+			strncpy(szAcceptIp, inet_ntoa(cInAddr), sizeof(szAcceptIp) - 1);
+			// ----
+			lpThis->m_GSync.Lock();
+			// ----
 			if(lpThis->m_IsOneIpPerCon == true)
 			{
-				if(lpThis->ServerSerachByIP(inet_ntoa(cInAddr)) != SOCKET_ERROR)
+				if(lpThis->ServerSerachByIP(szAcceptIp) != SOCKET_ERROR)
 				{
 					lpThis->OnError("[%s][IOCP][ListenWorker] :: (ONE_IP_PER_CONNECTION) not allow connection from already connected ip", lpThis->m_Name);
+					// ----
+					lpThis->m_GSync.Unlock();
+					// SECURITY FIX (2026-12-03) (audit N5): the refused socket was never closed (handle leak).
+					closesocket(AcceptSocket);
 					// ----
 					Sleep(500);
 					// ----
@@ -813,11 +854,35 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 				}
 			}
 			// ----
+			// SECURITY FIX (2026-12-03) (audit N5): one IP could take every slot (MAX_OBJECT) and lock all players out.
+			// Only servers that set a cap (the ConnectServer) are affected. The refused socket is closed at once,
+			// without sleeping (a Sleep here would let one IP stall the accept loop for everyone).
+			if(lpThis->m_MaxConPerIp > 0 && lpThis->ServerCountByIP(szAcceptIp) >= (int)lpThis->m_MaxConPerIp)
+			{
+				static DWORD s_dwLastPerIpLog = 0;
+				// ----
+				if((GetTickCount() - s_dwLastPerIpLog) >= 1000)
+				{
+					s_dwLastPerIpLog = GetTickCount();
+					// ----
+					lpThis->OnError("[%s][IOCP][ListenWorker] :: (MAX_CONNECTION_PER_IP %d) connection refused from %s", lpThis->m_Name,
+						lpThis->m_MaxConPerIp, szAcceptIp);
+				}
+				// ----
+				lpThis->m_GSync.Unlock();
+				// ----
+				closesocket(AcceptSocket);
+				// ----
+				continue;
+			}
+			// ----
 			ClientIndex = lpThis->ServerAddSearch();
 			// ----
 			if(ClientIndex == SOCKET_ERROR)
 			{
 				lpThis->OnError("[%s] :: ClientIndex : SOCKET_ERROR(-1) ; MAX ACTIVE", lpThis->m_Name);
+				// ----
+				lpThis->m_GSync.Unlock();
 				// ----
 				closesocket(AcceptSocket);
 				// ----
@@ -834,6 +899,7 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 				{
 					lpThis->OnError("[%s] :: out of memory for slot %d", lpThis->m_Name, ClientIndex);
 					// ----
+					lpThis->m_GSync.Unlock();	// SECURITY FIX (2026-12-03) (audit N29)
 					closesocket(AcceptSocket);
 					// ----
 					continue;
@@ -847,6 +913,7 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 				lpThis->OnError("[%s] :: CreateIoCompletionPort failed with error %d. Socket %d Index %d", lpThis->m_Name,
 					GetLastError(), AcceptSocket, ClientIndex);
 				// ----
+				lpThis->m_GSync.Unlock();	// SECURITY FIX (2026-12-03) (audit N29)
 				closesocket(AcceptSocket);
 				// ----
 				continue;
@@ -857,6 +924,7 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 				lpThis->OnError("[%s] :: CreateIoCompletionPort failed with error %d. Socket %d Index %d", lpThis->m_Name,
 					GetLastError(), AcceptSocket, ClientIndex);
 				// ----
+				lpThis->m_GSync.Unlock();	// SECURITY FIX (2026-12-03) (audit N29)
 				closesocket(AcceptSocket);
 				// ----
 				continue;
@@ -898,14 +966,18 @@ DWORD IOCP::ListenWorker(LPVOID Param)
 					// ----
 					lpThis->CloseClient(lpThis->m_Server[ClientIndex].PerSocketContext, 0);
 					// ----
+					lpThis->m_GSync.Unlock();	// SECURITY FIX (2026-12-03) (audit N29)
+					// ----
 					continue;
 				}
 			}
 			// ----
 			lpThis->m_Server[ClientIndex].PerSocketContext->IOContext[0].nWaitIO  = 1;
-			lpThis->m_Server[ClientIndex].PerSocketContext->dwIOCount++;
+			InterlockedIncrement((LONG*)&lpThis->m_Server[ClientIndex].PerSocketContext->dwIOCount);	// SECURITY FIX (2026-12-03) (audit N29)
 			// ----
 			lpThis->OnConnected(ClientIndex);
+			// ----
+			lpThis->m_GSync.Unlock();	// SECURITY FIX (2026-12-03) (audit N29)
 		}
 	}
 	__finally
@@ -980,7 +1052,7 @@ DWORD IOCP::RecvWorker(LPVOID Param)
 		// ----
 		lpPerSocketContext = lpThis->m_Server[ClientIndex].PerSocketContext;
 		// ----
-		lpPerSocketContext->dwIOCount--;
+		InterlockedDecrement((LONG*)&lpPerSocketContext->dwIOCount);	// SECURITY FIX (2026-12-03) (audit N29)
 		// ----
 		if(dwIoSize == 0)
 		{
@@ -1059,7 +1131,7 @@ DWORD IOCP::RecvWorker(LPVOID Param)
 				}
 			}
 			// ----
-			lpPerSocketContext->dwIOCount++;
+			InterlockedIncrement((LONG*)&lpPerSocketContext->dwIOCount);	// SECURITY FIX (2026-12-03) (audit N29)
 			lpIOContext->nWaitIO = 1;
 		}
 		// ----

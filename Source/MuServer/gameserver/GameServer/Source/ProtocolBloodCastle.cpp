@@ -32,6 +32,13 @@ void CGRequestEnterBloodCastle(LPBYTE aRecv, int iIndex)
 	{
 		return;
 	}
+	// SECURITY FIX (2026-12-03): not with trade, vault or chaos box open: m_IfState is zeroed on entry and
+	// they would be left without their save/undo (audit N3). The client comes here from the event NPC.
+	if( gObj[iIndex].m_IfState.use && (gObj[iIndex].m_IfState.type == I_TRADE || gObj[iIndex].m_IfState.type == I_WAREHOUSE || gObj[iIndex].m_IfState.type == I_CHAOSBOX) )
+	{
+		return;
+	}
+
 	INT  iITEM_LEVEL = 0;
 
 	PMSG_RESULT_MOVEBLOODCASTLE pResult;
@@ -70,6 +77,22 @@ void CGRequestEnterBloodCastle(LPBYTE aRecv, int iIndex)
 	else
 	{
 		pResult.Result = 1;
+		DataSend(iIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
+	}
+
+	// SECURITY FIX N21 (2026-12-03): the cloak level picks the bridge (iITEM_LEVEL-1). Level 0 or 7 read
+	// g_sttBLOODCASTLE_LEVEL[-1]/[6] in CheckEnterLevel, and the entry window was checked on the bridge
+	// number sent by the client, not on the bridge really entered.
+	if( iITEM_LEVEL < 1 || iITEM_LEVEL > MAX_BLOODCASTLE_BRIDGE_COUNT )
+	{
+		pResult.Result = 1;
+		DataSend(iIndex, (LPBYTE)&pResult, pResult.h.size);
+		return;
+	}
+	if( !g_BloodCastle.CheckCanEnter(iITEM_LEVEL-1) )
+	{
+		pResult.Result = 2;
 		DataSend(iIndex, (LPBYTE)&pResult, pResult.h.size);
 		return;
 	}
