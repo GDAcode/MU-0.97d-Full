@@ -64,6 +64,7 @@
 #include "Dados.h"
 
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -142,7 +143,12 @@ bool EscreveArquivo(const std::wstring& caminhoPedido, const std::string& d)
 		DeleteFileW(tmp.c_str());
 		return false;
 	}
-	return MoveFileExW(tmp.c_str(), caminho.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+	if (!MoveFileExW(tmp.c_str(), caminho.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+	{
+		DeleteFileW(tmp.c_str());		// destination locked: the temporary does not stay in the folder
+		return false;
+	}
+	return true;
 }
 
 std::wstring NomeArquivo(const std::wstring& caminho)
@@ -154,6 +160,26 @@ std::wstring NomeArquivo(const std::wstring& caminho)
 std::wstring Num(long long v)
 {
 	return std::to_wstring(v);
+}
+
+// Messages in the language of the screen (ZuiTr, like ZoneTool.cpp): en, pt, es, vi. Tf: the same with
+// printf arguments (%s: const wchar_t*, %lld: long long).
+std::wstring Tr(const wchar_t* en, const wchar_t* pt, const wchar_t* es, const wchar_t* vi)
+{
+	return ZuiTr(en, pt, es, vi);
+}
+std::wstring Tf(const wchar_t* en, const wchar_t* pt, const wchar_t* es, const wchar_t* vi, ...)
+{
+	wchar_t buf[2048];
+	va_list ap;
+	va_start(ap, vi);
+	_vsnwprintf_s(buf, _TRUNCATE, ZuiTr(en, pt, es, vi), ap);
+	va_end(ap);
+	return buf;
+}
+std::wstring NaoAchado()
+{
+	return Tr(L"not found", L"não achado", L"no encontrado", L"không tìm thấy");
 }
 
 // Integer from the txt the way GetToken + (int)TokenNumber reads it.
@@ -364,7 +390,7 @@ public:
 				bytes[a].clear();
 		if (!algum)
 		{
-			erro = L"não achado";
+			erro = NaoAchado();
 			return false;
 		}
 		existeArq.assign(caminhos.size(), false);
@@ -375,7 +401,7 @@ public:
 		if (ents.empty() && !aceitaVazio)
 		{
 			// File of another format (or empty): there is no entry that the GS reader recognizes.
-			erro = L"nenhuma entrada no formato de " + nome;
+			erro = Tf(L"no entry in the format of %s", L"nenhuma entrada no formato de %s", L"ninguna entrada en el formato de %s", L"không có mục nào theo định dạng của %s", nome.c_str());
 			return false;
 		}
 		carregado = true;
@@ -534,7 +560,7 @@ public:
 	{
 		if (E(chave))
 		{
-			err = L"a entrada já existe";
+			err = Tr(L"the entry already exists", L"a entrada já existe", L"la entrada ya existe", L"mục đã tồn tại");
 			return false;
 		}
 		int m = modelo;
@@ -584,7 +610,8 @@ public:
 		}
 		if (!me)
 		{
-			err = nome + L": não há linha modelo para a nova entrada (seção ausente no arquivo)";
+			err = Tf(L"%s: there is no template line for the new entry (section missing from the file)", L"%s: não há linha modelo para a nova entrada (seção ausente no arquivo)",
+				L"%s: no hay línea modelo para la nueva entrada (sección ausente en el archivo)", L"%s: không có dòng mẫu cho mục mới (thiếu phần trong tệp)", nome.c_str());
 			return false;
 		}
 		EntTxt e;
@@ -756,8 +783,11 @@ public:
 			++n[(size_t)ents[(size_t)p.second].arq];
 		for (size_t a = 0; a < n.size(); ++a)
 			if (n[a] > maxPorArquivo)
-				erros.push_back(NomeArquivo(caminhos[a]) + L": " + Num(n[a]) + L" entradas, o GS lê no máximo " + Num(maxPorArquivo));
+				erros.push_back(Tf(L"%s: %lld entries, the reader takes at most %lld", L"%s: %lld entradas, o leitor lê no máximo %lld",
+					L"%s: %lld entradas, el lector lee como máximo %lld", L"%s: %lld mục, trình đọc chỉ đọc tối đa %lld",
+					NomeArquivo(caminhos[a]).c_str(), (long long)n[a], (long long)maxPorArquivo));
 	}
+	bool Existia(size_t i) const override { return i < existeArq.size() && existeArq[i]; }
 	void Gravado() override
 	{
 		bytes = Monta();
@@ -783,6 +813,11 @@ public:
 	bool sempre = false;		// every key 0..n-1 exists (text tables)
 	std::function<Loc(int chave, int campo)> layout;
 	std::function<bool(int chave, int campo, const std::string& v, std::wstring& erro)> confere;
+	// Fields the client derives from others when it builds the record (Item.bmd: TwoHand from the width...):
+	// called with the record (decrypted) after a field is written, so it can recalculate them.
+	std::function<void(int chave, int campo, std::string& reg)> deriva;
+	// Filter.bmd / FilterName.bmd: the client stops at the first record whose 1st byte is NUL.
+	bool paraNoVazio = false;
 	std::string bruto, orig;
 	size_t tamOrig = 0;
 
@@ -791,7 +826,7 @@ public:
 		carregado = false;
 		if (caminhos.empty() || !LeArquivo(caminhos[0], bruto))
 		{
-			erro = L"não achado";
+			erro = NaoAchado();
 			return false;
 		}
 		// The format: table size (n records of tam bytes) and the checksum, as the client checks it.
@@ -800,7 +835,9 @@ public:
 		{
 			if (bruto.size() < dados + 4)
 			{
-				erro = L"tamanho " + Num((long long)bruto.size()) + L", esperado " + Num((long long)dados + 4) + L" (" + Num(n) + L" x " + Num(tam) + L" + checksum)";
+				erro = Tf(L"size %lld, expected %lld (%lld x %lld + checksum)", L"tamanho %lld, esperado %lld (%lld x %lld + checksum)",
+					L"tamaño %lld, esperado %lld (%lld x %lld + checksum)", L"kích thước %lld, cần %lld (%lld x %lld + checksum)",
+					(long long)bruto.size(), (long long)dados + 4, (long long)n, (long long)tam);
 				return false;
 			}
 			uint32_t gravado;
@@ -808,14 +845,17 @@ public:
 			const uint32_t cs = CheckSum2(reinterpret_cast<const uint8_t*>(bruto.data()), (uint32_t)dados, (uint16_t)chaveCs);
 			if (invertido ? gravado == cs : gravado != cs)
 			{
-				erro = L"checksum não confere (arquivo de outro tipo ou com outra cifra)";
+				erro = Tr(L"checksum does not match (file of another type or with another cipher)", L"checksum não confere (arquivo de outro tipo ou com outra cifra)",
+					L"el checksum no coincide (archivo de otro tipo o con otro cifrado)", L"checksum không khớp (tệp loại khác hoặc mã hóa khác)");
 				return false;
 			}
 		}
 		else if (bruto.size() > dados || bruto.size() + (size_t)tam <= dados)
 		{
 			// No checksum: the table size (the repack Text.bmd is 75 bytes shorter: it stays).
-			erro = L"tamanho " + Num((long long)bruto.size()) + L", esperado " + Num((long long)dados) + L" (" + Num(n) + L" x " + Num(tam) + L")";
+			erro = Tf(L"size %lld, expected %lld (%lld x %lld)", L"tamanho %lld, esperado %lld (%lld x %lld)",
+				L"tamaño %lld, esperado %lld (%lld x %lld)", L"kích thước %lld, cần %lld (%lld x %lld)",
+				(long long)bruto.size(), (long long)dados, (long long)n, (long long)tam);
 			return false;
 		}
 		orig = bruto;
@@ -823,13 +863,14 @@ public:
 		carregado = true;
 		return true;
 	}
-	std::string Reg(int i) const
+	std::string Reg(int i) const { return RegDe(bruto, i); }
+	std::string RegDe(const std::string& b, int i) const
 	{
 		std::string r((size_t)tam, '\0');
 		const size_t ini = (size_t)i * (size_t)tam;
 		for (int k = 0; k < tam; ++k)
-			if (ini + (size_t)k < bruto.size())
-				r[(size_t)k] = bruto[ini + (size_t)k];
+			if (ini + (size_t)k < b.size())
+				r[(size_t)k] = b[ini + (size_t)k];
 			else
 				r[(size_t)k] = (char)kBux[k % 3];	// what is missing there as zero
 		Bux(reinterpret_cast<uint8_t*>(&r[0]), r.size());
@@ -932,14 +973,51 @@ public:
 			memcpy(p, v.data(), std::min(v.size(), (size_t)l.bytes));
 		}
 		}
+		if (deriva)
+			deriva(chave, campo, r);
 		if (Reg(chave) != r)
 			PoeReg(chave, r);
+	}
+	void Valida(std::vector<std::wstring>& erros) const override
+	{
+		if (!paraNoVazio || !Mudou())
+			return;
+		// OpenFilterFile / OpenNameFilterFile: the count is the index of the first empty record; an empty one in
+		// the middle hides all the words after it, and with no empty one the count is not written (no filter).
+		// What was already after the first empty record of the file as it came (the repack FilterName.bmd has
+		// leftovers after word 24) was already ignored by the client: it only counts if it was edited.
+		auto primeiroVazio = [this](const std::string& b) {
+			for (int i = 0; i < n; ++i)
+				if (RegDe(b, i)[0] == 0)
+					return i;
+			return -1;
+		};
+		const int vazio = primeiroVazio(bruto), vazioOrig = primeiroVazio(orig);
+		if (vazio < 0)
+		{
+			erros.push_back(Tf(L"%s: all %lld records are filled; the client only loads the list if at least the last one is empty",
+				L"%s: os %lld registros estão preenchidos; o cliente só carrega a lista se pelo menos o último estiver vazio",
+				L"%s: los %lld registros están llenos; el cliente solo carga la lista si al menos el último está vacío",
+				L"%s: cả %lld bản ghi đều có dữ liệu; client chỉ nạp danh sách nếu ít nhất bản ghi cuối trống", nome.c_str(), (long long)n));
+			return;
+		}
+		for (int i = vazio + 1; i < n; ++i)
+			if (Reg(i)[0] != 0 && (vazioOrig < 0 || i < vazioOrig || Reg(i) != RegDe(orig, i)))
+			{
+				erros.push_back(Tf(L"%s: word %lld is empty and word %lld is not: the client stops at the first empty word and the ones after it are no longer filtered (fill it or move the words up)",
+					L"%s: a palavra %lld está vazia e a %lld não: o cliente para na primeira palavra vazia e as seguintes deixam de ser filtradas (preencha ou suba as palavras)",
+					L"%s: la palabra %lld está vacía y la %lld no: el cliente se detiene en la primera palabra vacía y las siguientes dejan de filtrarse (rellénela o suba las palabras)",
+					L"%s: từ %lld trống còn từ %lld thì không: client dừng ở từ trống đầu tiên và các từ sau không còn được lọc (điền vào hoặc dồn các từ lên)",
+					nome.c_str(), (long long)vazio, (long long)i));
+				return;
+			}
 	}
 	bool Cria(int chave, int modelo, std::wstring& err) override
 	{
 		if (chave < 0 || chave >= n)
 		{
-			err = nome + L": índice fora da tabela (0.." + Num(n - 1) + L")";
+			err = Tf(L"%s: index outside the table (0..%lld)", L"%s: índice fora da tabela (0..%lld)", L"%s: índice fuera de la tabla (0..%lld)", L"%s: chỉ số ngoài bảng (0..%lld)",
+				nome.c_str(), (long long)n - 1);
 			return false;
 		}
 		PoeReg(chave, (modelo >= 0 && modelo < n) ? Reg(modelo) : std::string((size_t)tam, '\0'));
@@ -1002,12 +1080,12 @@ public:
 		carregado = false;
 		if (caminhos.empty() || !LeArquivo(caminhos[0], bruto))
 		{
-			erro = L"não achado";
+			erro = NaoAchado();
 			return false;
 		}
 		if (bruto.size() < 28 || (uint8_t)bruto[0] != 0xCC)
 		{
-			erro = L"cabeçalho desconhecido";
+			erro = Tr(L"unknown header", L"cabeçalho desconhecido", L"cabecera desconocida", L"phần đầu không rõ");
 			return false;
 		}
 		int32_t cnt;
@@ -1019,7 +1097,7 @@ public:
 		{
 			if (p + 4 > bruto.size())
 			{
-				erro = L"arquivo curto";
+				erro = Tr(L"file too short", L"arquivo curto", L"archivo corto", L"tệp quá ngắn");
 				return false;
 			}
 			uint16_t num, len;
@@ -1028,7 +1106,7 @@ public:
 			p += 4;
 			if (p + len > bruto.size())
 			{
-				erro = L"arquivo curto";
+				erro = Tr(L"file too short", L"arquivo curto", L"archivo corto", L"tệp quá ngắn");
 				return false;
 			}
 			Msg m;
@@ -1087,7 +1165,7 @@ public:
 	{
 		if (idx.count(chave) || chave < 0 || chave > 0xFFFF)
 		{
-			err = L"número de mensagem inválido ou já usado";
+			err = Tr(L"invalid or already used message number (0..65535)", L"número de mensagem inválido ou já usado (0..65535)", L"número de mensaje inválido o ya usado (0..65535)", L"số tin nhắn không hợp lệ hoặc đã dùng (0..65535)");
 			return false;
 		}
 		Msg m;
@@ -1190,7 +1268,7 @@ public:
 		carregado = false;
 		if (caminhos.empty() || !LeArquivo(caminhos[0], bruto))
 		{
-			erro = L"não achado";
+			erro = NaoAchado();
 			return false;
 		}
 		vals.assign(ARRAYSIZE(kCommonloc), Val());
@@ -1271,7 +1349,7 @@ public:
 	}
 	bool Cria(int, int, std::wstring& err) override
 	{
-		err = L"a chave não existe no arquivo: acrescente pelo bloco de notas";
+		err = Tr(L"the key does not exist in the file: add it with Notepad", L"a chave não existe no arquivo: acrescente pelo bloco de notas", L"la clave no existe en el archivo: añádala con el Bloc de notas", L"khóa không có trong tệp: hãy thêm bằng Notepad");
 		return false;
 	}
 	void Apaga(int) override {}
@@ -1577,6 +1655,8 @@ bool Doc::Diferente(int k) const
 }
 
 namespace {
+std::wstring NomeColuna(const ColDef& c) { return Tr(c.en.c_str(), c.pt.c_str(), c.es.c_str(), c.vi.c_str()); }
+
 // Converts the typed text to the bytes of the side and checks the limits.
 bool Converte(const Fonte* f, const Loc& l, const std::wstring& v, std::string& out, std::wstring& erro)
 {
@@ -1584,17 +1664,28 @@ bool Converte(const Fonte* f, const Loc& l, const std::wstring& v, std::string& 
 	{
 		if (!ParaCp(v, f->cp, out))
 		{
-			erro = f->nome + L": o texto tem caractere que não existe na codificação do arquivo (página " + Num(f->cp) + L")";
+			erro = Tf(L"%s: the text has a character that does not exist in the encoding of the file (code page %lld)",
+				L"%s: o texto tem caractere que não existe na codificação do arquivo (página %lld)",
+				L"%s: el texto tiene un carácter que no existe en la codificación del archivo (página %lld)",
+				L"%s: văn bản có ký tự không tồn tại trong bảng mã của tệp (trang mã %lld)", f->nome.c_str(), (long long)f->cp);
 			return false;
 		}
 		if ((int)out.size() > l.bytes)
 		{
-			erro = f->nome + L": texto com " + Num((long long)out.size()) + L" bytes, o máximo é " + Num(l.bytes);
+			erro = Tf(L"%s: text with %lld bytes, the maximum is %lld", L"%s: texto com %lld bytes, o máximo é %lld",
+				L"%s: texto con %lld bytes, el máximo es %lld", L"%s: văn bản %lld byte, tối đa là %lld", f->nome.c_str(), (long long)out.size(), (long long)l.bytes);
 			return false;
 		}
-		if (out.find('"') != std::string::npos && f->servidor)
+		// Every txt (the GS ones and the client Npcname) goes through GetToken: a quote inside the text closes the
+		// "..." and breaks all the entries after it; a line break splits the entry; the byte 0xFF is the
+		// EOF of fgetc (the rest of the file is not read). commonloc.cfg: one value per line.
+		const bool txt = dynamic_cast<const FonteTxt*>(f) != nullptr, ini = dynamic_cast<const FonteIni*>(f) != nullptr;
+		if (((txt || f->servidor) && out.find('"') != std::string::npos) || ((txt || ini) && out.find_first_of(std::string("\r\n\xFF", 3)) != std::string::npos))
 		{
-			erro = f->nome + L": o txt não aceita aspas dentro do texto";
+			erro = Tf(L"%s: this file does not accept quotes, line breaks or the character \x00FF inside the text",
+				L"%s: este arquivo não aceita aspas, quebra de linha nem o caractere \x00FF dentro do texto",
+				L"%s: este archivo no acepta comillas, saltos de línea ni el carácter \x00FF dentro del texto",
+				L"%s: tệp này không chấp nhận dấu ngoặc kép, xuống dòng hay ký tự \x00FF trong văn bản", f->nome.c_str());
 			return false;
 		}
 		return true;
@@ -1602,12 +1693,14 @@ bool Converte(const Fonte* f, const Loc& l, const std::wstring& v, std::string& 
 	long long n;
 	if (!LeNumero(v, n))
 	{
-		erro = f->nome + L": \"" + v + L"\" não é número inteiro";
+		erro = Tf(L"%s: \"%s\" is not an integer", L"%s: \"%s\" não é número inteiro", L"%s: \"%s\" no es un número entero", L"%s: \"%s\" không phải số nguyên",
+			f->nome.c_str(), v.c_str());
 		return false;
 	}
 	if (n < l.min || n > l.max)
 	{
-		erro = f->nome + L": " + Num(n) + L" fora do limite (" + Num(l.min) + L".." + Num(l.max) + L")";
+		erro = Tf(L"%s: %lld outside the limit (%lld..%lld)", L"%s: %lld fora do limite (%lld..%lld)", L"%s: %lld fuera del límite (%lld..%lld)",
+			L"%s: %lld ngoài giới hạn (%lld..%lld)", f->nome.c_str(), n, l.min, l.max);
 		return false;
 	}
 	out = std::to_string(n);
@@ -1641,7 +1734,7 @@ bool Doc::Define(int k, int col, const std::wstring& v, std::wstring& erro)
 	const bool tc = TemC(k) && LocC(k, col).existe();
 	if (!ts && !tc)
 	{
-		erro = L"campo inexistente nesta entrada";
+		erro = Tr(L"field does not exist in this entry", L"campo inexistente nesta entrada", L"campo inexistente en esta entrada", L"trường không có trong mục này");
 		return false;
 	}
 	std::string tmp;
@@ -1663,7 +1756,7 @@ bool Doc::DefineLado(int k, int col, bool cliente, const std::wstring& v, std::w
 	const Loc l = cliente ? LocC(k, col) : LocS(k, col);
 	if (!f || !f->Tem(k) || !l.existe())
 	{
-		erro = L"campo inexistente neste lado";
+		erro = Tr(L"field does not exist on this side", L"campo inexistente neste lado", L"campo inexistente en este lado", L"trường không có ở phía này");
 		return false;
 	}
 	std::string tmp;
@@ -1679,12 +1772,12 @@ bool Doc::Copia(int k, bool paraCliente, bool nomes, std::wstring& erro)
 	Fonte* para = paraCliente ? c.get() : s.get();
 	if (!de || !para || !de->carregado || !para->carregado)
 	{
-		erro = L"falta um dos lados";
+		erro = Tr(L"one of the sides is missing", L"falta um dos lados", L"falta uno de los lados", L"thiếu một trong hai phía");
 		return false;
 	}
 	if (!de->Tem(k))
 	{
-		erro = L"a entrada não existe no lado de origem";
+		erro = Tr(L"the entry does not exist on the source side", L"a entrada não existe no lado de origem", L"la entrada no existe en el lado de origen", L"mục không có ở phía nguồn");
 		return false;
 	}
 	Guarda(k);
@@ -1713,7 +1806,7 @@ bool Doc::Copia(int k, bool paraCliente, bool nomes, std::wstring& erro)
 			continue;
 		std::wstring e;
 		if (!Aplica(para, k, cd.campo, lp, ValorLado(k, col, !paraCliente), e))
-			erros += (erros.empty() ? L"" : L"; ") + cd.pt + L": " + e;
+			erros += (erros.empty() ? L"" : L"; ") + NomeColuna(cd) + L": " + e;
 	}
 	if ((nomes || criou) && nomeS >= 0 && nomeC >= 0)
 	{
@@ -1730,7 +1823,7 @@ bool Doc::Copia(int k, bool paraCliente, bool nomes, std::wstring& erro)
 				v.pop_back();
 		}
 		if (lp.existe() && !Aplica(para, k, cols[(size_t)cPara].campo, lp, v, e))
-			erros += (erros.empty() ? L"" : L"; ") + cols[(size_t)cPara].pt + L": " + e;
+			erros += (erros.empty() ? L"" : L"; ") + NomeColuna(cols[(size_t)cPara]) + L": " + e;
 	}
 	if (!erros.empty())
 	{
@@ -1742,9 +1835,16 @@ bool Doc::Copia(int k, bool paraCliente, bool nomes, std::wstring& erro)
 
 bool Doc::Duplica(int modelo, int nova, std::wstring& erro)
 {
+	if (nova < chaveMin || nova > chaveMax)
+	{
+		erro = Tf(L"%lld is outside the range the GameServer accepts for this table (%lld..%lld)", L"%lld está fora do intervalo que o GameServer aceita nesta tabela (%lld..%lld)",
+			L"%lld está fuera del intervalo que el GameServer acepta en esta tabla (%lld..%lld)", L"%lld nằm ngoài khoảng GameServer chấp nhận cho bảng này (%lld..%lld)",
+			(long long)nova, chaveMin, chaveMax);
+		return false;
+	}
 	if ((TemS(nova) || TemC(nova)) && !texto)
 	{
-		erro = L"a entrada de destino já existe";
+		erro = Tr(L"the destination entry already exists", L"a entrada de destino já existe", L"la entrada de destino ya existe", L"mục đích đã tồn tại");
 		return false;
 	}
 	Guarda(nova);
@@ -1768,7 +1868,7 @@ bool Doc::Duplica(int modelo, int nova, std::wstring& erro)
 		ok = true;
 	}
 	if (!ok)
-		erro = L"modelo inexistente";
+		erro = Tr(L"template does not exist", L"modelo inexistente", L"modelo inexistente", L"mục mẫu không tồn tại");
 	Monta();
 	return ok;
 }
@@ -1884,13 +1984,13 @@ bool Doc::Abre(bool cliente, const std::wstring& caminho, std::wstring& erro)
 	auto& fab = cliente ? fabC : fabS;
 	if (!fab)
 	{
-		erro = L"esta tela não tem esse lado";
+		erro = Tr(L"this screen does not have that side", L"esta tela não tem esse lado", L"esta pantalla no tiene ese lado", L"màn hình này không có phía đó");
 		return false;
 	}
 	std::unique_ptr<Fonte> f = fab(caminho);
 	if (!f || !f->carregado)
 	{
-		erro = f ? f->erro : L"não abriu";
+		erro = f ? f->erro : Tr(L"did not open", L"não abriu", L"no se abrió", L"không mở được");
 		return false;
 	}
 	if (varios && !cliente)
@@ -1929,7 +2029,7 @@ bool Doc::Insere(int depois, int g, int indice, int& nova, std::wstring& erro)
 {
 	if (!s || !s->carregado)
 	{
-		erro = L"nenhum arquivo aberto";
+		erro = Tr(L"no file open", L"nenhum arquivo aberto", L"ningún archivo abierto", L"chưa mở tệp nào");
 		return false;
 	}
 	if (depois < 0 && !linhas.empty())
@@ -1965,7 +2065,7 @@ bool Doc::Troca(int a, int b, std::wstring& erro)
 {
 	if (!TemS(a) || !TemS(b) || a == b)
 	{
-		erro = L"linha inexistente";
+		erro = Tr(L"row does not exist", L"linha inexistente", L"fila inexistente", L"dòng không tồn tại");
 		return false;
 	}
 	std::vector<std::wstring> va, vb;
@@ -2005,18 +2105,46 @@ void Doc::Guarda(int k)
 {
 	Passo p;
 	p.chave = k;
-	p.fs = (s && s->carregado) ? s->Foto(k) : "";
-	p.fc = (c && c->carregado) ? c->Foto(k) : "";
+	p.ps = (s && s->carregado) ? s.get() : nullptr;
+	p.pc = (c && c->carregado) ? c.get() : nullptr;
+	p.fs = p.ps ? s->Foto(k) : "";
+	p.fc = p.pc ? c->Foto(k) : "";
+	p.gs = p.ps ? p.ps->geracao : 0;
+	p.gc = p.pc ? p.pc->geracao : 0;
 	p.grupo = grupoAtual;
 	pilha.push_back(std::move(p));
 	if (pilha.size() > 2000)
 		pilha.erase(pilha.begin());
 }
 
+// The snapshot still applies: the same sources and none of them was written after it (the txt snapshot
+// keeps the index of the entry, which changes when Gravado() rereads the file; going back to it after the
+// write would overwrite another entry and the next write would lose one).
+bool Doc::Valido(const Passo& p) const
+{
+	const Fonte* fs = (s && s->carregado) ? s.get() : nullptr;
+	const Fonte* fc = (c && c->carregado) ? c.get() : nullptr;
+	return p.ps == fs && p.pc == fc && (!fs || fs->geracao == p.gs) && (!fc || fc->geracao == p.gc);
+}
+
+size_t Doc::Desfazeres() const
+{
+	size_t n = 0;
+	for (size_t i = pilha.size(); i > 0 && Valido(pilha[i - 1]); --i)
+		++n;
+	return n;
+}
+
 bool Doc::Desfaz()
 {
 	if (pilha.empty())
 		return false;
+	if (!Valido(pilha.back()))
+	{
+		// Everything below is older: the history from before the write is discarded.
+		pilha.clear();
+		return false;
+	}
 	const int g = pilha.back().grupo;
 	do
 	{
@@ -2026,7 +2154,7 @@ bool Doc::Desfaz()
 			s->Volta(p.chave, p.fs);
 		if (c && c->carregado)
 			c->Volta(p.chave, p.fc);
-	} while (g != 0 && !pilha.empty() && pilha.back().grupo == g);
+	} while (g != 0 && !pilha.empty() && pilha.back().grupo == g && Valido(pilha.back()));
 	Monta();
 	return true;
 }
@@ -2054,10 +2182,24 @@ std::vector<std::wstring> Doc::Valida() const
 					std::wstring ch;
 					for (size_t i = 0; i < chavePt.size(); ++i)
 						ch += (i ? L"/" : L"") + chaveTexto(k, (int)i);
-					erros.push_back(L"[" + ch + L"] " + cols[(size_t)col].pt + L": " + e);
+					erros.push_back(L"[" + ch + L"] " + NomeColuna(cols[(size_t)col]) + L": " + e);
 				}
 			}
 	}
+	// Keys outside what the GS accepts (gate.txt with gate 300: CGate::Load writes past m_This[MAX_GATE]).
+	if (!varios)
+		for (int k : linhas)
+			if (k < chaveMin || k > chaveMax)
+			{
+				std::wstring ch;
+				for (size_t i = 0; i < chavePt.size(); ++i)
+					ch += (i ? L"/" : L"") + chaveTexto(k, (int)i);
+				erros.push_back(Tf(L"[%s] the number is outside the range the GameServer accepts for this table (%lld..%lld): it writes outside its array",
+					L"[%s] o número está fora do intervalo que o GameServer aceita nesta tabela (%lld..%lld): ele escreve fora do vetor",
+					L"[%s] el número está fuera del intervalo que el GameServer acepta en esta tabla (%lld..%lld): escribe fuera de su vector",
+					L"[%s] số nằm ngoài khoảng GameServer chấp nhận cho bảng này (%lld..%lld): nó ghi ra ngoài mảng",
+					ch.c_str(), chaveMin, chaveMax));
+			}
 	if (s && s->carregado)
 		s->Valida(erros);
 	if (c && c->carregado)
@@ -2084,7 +2226,7 @@ bool Doc::ColaLinha(int k, const std::vector<std::wstring>& v, std::wstring& err
 {
 	if (v.size() != cols.size())
 	{
-		erro = L"a linha copiada é de outra tela";
+		erro = Tr(L"the copied row is from another screen", L"a linha copiada é de outra tela", L"la fila copiada es de otra pantalla", L"dòng đã chép thuộc màn hình khác");
 		return false;
 	}
 	Guarda(k);
@@ -2101,7 +2243,7 @@ bool Doc::ColaLinha(int k, const std::vector<std::wstring>& v, std::wstring& err
 				continue;
 			std::wstring e;
 			if (!Aplica(f, k, cols[(size_t)col].campo, l, v[(size_t)col], e))
-				erros += (erros.empty() ? L"" : L"; ") + cols[(size_t)col].pt + L": " + e;
+				erros += (erros.empty() ? L"" : L"; ") + NomeColuna(cols[(size_t)col]) + L": " + e;
 		}
 	}
 	if (!erros.empty())
@@ -2126,23 +2268,40 @@ bool Grava(Fonte& f, const std::wstring& pastaBackup, std::vector<std::wstring>&
 		std::string atual;
 		const bool existe = LeArquivo(f.caminhos[i], atual);
 		if (!existe)
-			continue;		// list file that does not exist (shops): it is not created
+		{
+			if (!f.Existia(i))
+				continue;		// file that did not exist when it was loaded: it is not created
+			// It was loaded and now it cannot be read: removed or locked by another program. Nothing is
+			// written and the edits stay (Gravado is not called): the caller says it was not saved.
+			if (GetFileAttributesW(f.caminhos[i].c_str()) == INVALID_FILE_ATTRIBUTES)
+				erro = Tf(L"%s no longer exists: nothing was written and the edits are still open (use Save as)",
+					L"%s não existe mais: nada foi gravado e as edições continuam abertas (use Salvar como)",
+					L"%s ya no existe: no se guardó nada y las ediciones siguen abiertas (use Guardar como)",
+					L"%s không còn tồn tại: chưa ghi gì và các chỉnh sửa vẫn còn (dùng Lưu thành)", f.caminhos[i].c_str());
+			else
+				erro = Tf(L"could not read %s (locked by another program?): nothing was written and the edits are still open",
+					L"não consegui ler %s (bloqueado por outro programa?): nada foi gravado e as edições continuam abertas",
+					L"no se pudo leer %s (¿bloqueado por otro programa?): no se guardó nada y las ediciones siguen abiertas",
+					L"không đọc được %s (bị chương trình khác khóa?): chưa ghi gì và các chỉnh sửa vẫn còn", f.caminhos[i].c_str());
+			return false;
+		}
 		if (atual == novo[i] && !f.forcar)
 			continue;
 		const std::wstring bk = pastaBackup + L"\\" + NomeArquivo(f.caminhos[i]);
 		if (!CopyFileW(f.caminhos[i].c_str(), bk.c_str(), TRUE) && GetLastError() != ERROR_FILE_EXISTS)
 		{
-			erro = L"não consegui copiar para o backup: " + bk;
+			erro = Tf(L"could not copy to the backup: %s", L"não consegui copiar para o backup: %s", L"no se pudo copiar a la copia de seguridad: %s", L"không chép được sang bản sao lưu: %s", bk.c_str());
 			return false;
 		}
 		if (!EscreveArquivo(f.caminhos[i], novo[i]))
 		{
-			erro = L"não consegui gravar " + f.caminhos[i];
+			erro = Tf(L"could not write %s (the edits are still open: nothing was lost)", L"não consegui gravar %s (as edições continuam abertas: nada se perdeu)", L"no se pudo guardar %s (las ediciones siguen abiertas: no se perdió nada)", L"không ghi được %s (các chỉnh sửa vẫn còn: không mất gì)", f.caminhos[i].c_str());
 			return false;
 		}
 		gravados.push_back(f.caminhos[i]);
 	}
 	f.Gravado();
+	++f.geracao;		// the undo snapshots taken before no longer apply (Doc::Valido)
 	return true;
 }
 
@@ -2150,7 +2309,7 @@ bool GravaComo(Fonte& f, const std::wstring& caminho, const std::wstring& pastaB
 {
 	if (!f.carregado || f.caminhos.size() != 1)
 	{
-		erro = L"nada aberto neste lado";
+		erro = Tr(L"nothing open on this side", L"nada aberto neste lado", L"nada abierto en este lado", L"không có gì mở ở phía này");
 		return false;
 	}
 	const std::string novo = f.Monta()[0];
@@ -2160,18 +2319,19 @@ bool GravaComo(Fonte& f, const std::wstring& caminho, const std::wstring& pastaB
 		const std::wstring bk = pastaBackup + L"\\" + NomeArquivo(caminho);
 		if (!CopyFileW(caminho.c_str(), bk.c_str(), TRUE) && GetLastError() != ERROR_FILE_EXISTS)
 		{
-			erro = L"não consegui copiar para o backup: " + bk;
+			erro = Tf(L"could not copy to the backup: %s", L"não consegui copiar para o backup: %s", L"no se pudo copiar a la copia de seguridad: %s", L"không chép được sang bản sao lưu: %s", bk.c_str());
 			return false;
 		}
 	}
 	if (!EscreveArquivo(caminho, novo))
 	{
-		erro = L"não consegui gravar " + caminho;
+		erro = Tf(L"could not write %s", L"não consegui gravar %s", L"no se pudo guardar %s", L"không ghi được %s", caminho.c_str());
 		return false;
 	}
 	f.caminhos[0] = caminho;
 	f.nome = NomeArquivo(caminho);
 	f.Gravado();
+	++f.geracao;
 	return true;
 }
 
@@ -2410,9 +2570,14 @@ Loc LayoutItemS(int k, int campo)
 		return Loc();
 	if (campo >= IC0 && campo <= IC3)
 		return N(pos[campo], 0, 3);
-	if (campo == IPRECO || campo == IVALOR)
+	// ITEM_ATTRIBUTE of the GS (Include/ItemDef.h): BuyMoney is int; RequireStrength, RequireDexterity,
+	// RequireEnergy, RequireLevel and Value are WORD; the rest (Level, damage, speeds, durabilities,
+	// defenses, resistances) are BYTE: a bigger number would be cut by the (int) -> BYTE of OpenItemScript.
+	if (campo == IPRECO)
 		return N(pos[campo], 0, kZenMax);
-	return N(pos[campo], 0, kNumMax);
+	if (campo == IFOR || campo == IAGI || campo == INREQ || campo == IEREQ || campo == IVALOR)
+		return N(pos[campo], 0, kNumMax);
+	return N(pos[campo], 0, 255);
 }
 
 // Offset of each field in the Item.bmd record (what LoadItemScriptTxt writes, per group).
@@ -2584,14 +2749,54 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 						m = x;
 				return m;
 			};
+			// Weapons: OpenItemScript does Durability += MagicDurability in a BYTE (the sum past 255 wraps).
+			f->confere = [fp](int k, int campo, const std::string& v, std::wstring& erro) {
+				if (k / 32 > 5 || (campo != IDUR && campo != IMDUR))
+					return true;
+				const long long soma = _atoi64(v.c_str()) + _atoi64(fp->Le(k, campo == IDUR ? IMDUR : IDUR).c_str());
+				if (soma <= 255)
+					return true;
+				erro = Tf(L"%s: durability + magic durability = %lld; the GS adds them in a BYTE (at most 255)",
+					L"%s: durabilidade + durabilidade mágica = %lld; o GS soma as duas num BYTE (no máximo 255)",
+					L"%s: durabilidad + durabilidad mágica = %lld; el GS las suma en un BYTE (como máximo 255)",
+					L"%s: độ bền + bền phép = %lld; GS cộng hai giá trị trong một BYTE (tối đa 255)", fp->nome.c_str(), soma);
+				return false;
+			};
 			return f;
 		};
 		d->fabC = [cpC](const std::wstring& p) -> std::unique_ptr<Fonte> {
-			return Bmd(NomeArquivo(p), p, cpC, 0x40, 512, 0xE2F1, false, LayoutItemC, true);
+			auto f = Bmd(NomeArquivo(p), p, cpC, 0x40, 512, 0xE2F1, false, LayoutItemC, true);
+			// What LoadItemScriptTxt (ZzzInfomation.cpp:795) derives when it builds the record from the txt, and the
+			// GS (OpenItemScript) the same way: TwoHand (+0x1E) = width >= 2 in groups 0..5; group 6: block
+			// (+0x24) = level; group 13: req. level (+0x31) = level; group 15: damage +0x22 = level and +0x23 =
+			// level + level / 2 (8 bits). Recalculated when the field they come from is written (a new weapon of
+			// width 2 gets TwoHand = 1); the derived column stays editable by hand afterwards.
+			f->deriva = [](int k, int campo, std::string& r) {
+				const int g = k / 32;
+				uint8_t* b = reinterpret_cast<uint8_t*>(&r[0]);
+				if (campo == IW && g >= 0 && g <= 5)
+					b[0x1E] = b[0x20] >= 2 ? 1 : 0;
+				if (campo != INIVEL)
+					return;
+				if (g == 6)
+					b[0x24] = b[0x1F];
+				else if (g == 13)
+					b[0x31] = b[0x1F];
+				else if (g == 15)
+				{
+					b[0x22] = b[0x1F];
+					b[0x23] = (uint8_t)((b[0x1F] >> 1) + b[0x1F]);
+				}
+			};
+			return f;
 		};
 		padrao.push_back({ d.get(), kor + L"item(Kor).txt", loc + L"Item.bmd" });
 		d->chaveEn = { L"Group", L"Index" };
 		d->chavePt = { L"Grupo", L"Índice" };
+		d->chaveEs = { L"Grupo", L"Índice" };
+		d->chaveVi = { L"Nhóm", L"Chỉ số" };
+		d->chaveMin = 0;
+		d->chaveMax = 16 * 32 - 1;		// ItemAttribute[MAX_ITEM]: group 0..15, index 0..31 (MAX_ITEM_INDEX)
 		d->chaveTexto = [](int k, int i) { return Dec(i == 0 ? k / 32 : k % 32); };
 		d->grupo = [](int k) { return k / 32; };
 		d->chaveLivre = [dp](int m) { const int g = m / 32; return Livre(dp, g * 32, g * 32 + 31); };
@@ -2646,12 +2851,13 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 			auto f = Txt(NomeArquivo(p), { p }, true, cpS, Plano(12, false, false), [](int, int c) -> Loc {
 				switch (c)
 				{
+				// CMagicDamage (MagicDamage.h): m_rLevel and m_Distance are BYTE, m_Mana and m_BrainPower WORD.
 				case NS: return S(1, 49);
-				case NREQ: return N(2, 0, kNumMax);
+				case NREQ: return N(2, 0, 255);
 				case DANO: return N(3, 0, kNumMax);
 				case MANA: return N(4, 0, kNumMax);
 				case AG: return N(5, 0, kNumMax);
-				case DIST: return N(6, 0, kNumMax);
+				case DIST: return N(6, 0, 255);
 				case EREQ: return N(7, 0, kNumMax);
 				case C0: case C1: case C2: case C3: return N(8 + (c - C0), 0, 3);
 				}
@@ -2679,8 +2885,12 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Number" };
 		d->chavePt = { L"Número" };
-		d->chaveTexto = [](int k, int) { return Dec(k); };
+		d->chaveEs = { L"Número" };
+		d->chaveVi = { L"Số" };
+		d->chaveMin = 0;
+		d->chaveMax = 254;		// LogSkillList: DefMagicInf[number] (MAX_MAGICINF 255, MagicInf.cpp) with no check; MAX_SKILL 256
 		d->chaveLivre = [dp](int) { return Livre(dp, 1, 63); };
+		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->cols = {
 			Col(L"Name (server)", L"Nome (servidor)", L"Nombre (servidor)", L"Tên (server)", NS, 1, 150, true),
 			Col(L"Name (client)", L"Nome (cliente)", L"Nombre (cliente)", L"Tên (client)", NC, 2, 150, true),
@@ -2709,7 +2919,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		padrao.push_back({ d.get(), sv.empty() ? L"" : sv + L"\\gate.txt", cl.empty() ? L"" : cl + L"\\Gate.bmd" });
 		d->fabS = [cpS](const std::wstring& p) -> std::unique_ptr<Fonte> {
 			auto f = Txt(NomeArquivo(p), { p }, true, cpS, Plano(10, false, false), [](int, int c) -> Loc {
-				static const long long mx[9] = { 3, 255, 255, 255, 255, 255, 255, 8, kNumMax };
+				// CGate (Gate.h): every field is BYTE (m_Level too).
+				static const long long mx[9] = { 3, 255, 255, 255, 255, 255, 255, 8, 255 };
 				return (c >= 0 && c < 9) ? N(1 + c, 0, mx[c]) : Loc();
 			});
 			FonteTxt* fp = f.get();
@@ -2724,6 +2935,12 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Gate" };
 		d->chavePt = { L"Gate" };
+		d->chaveEs = { L"Portal" };
+		d->chaveVi = { L"Cổng" };
+		// CGate::Load (Gate.cpp:67) writes m_This[number]... with no check: MAX_GATE 256; 255 is the "no gate"
+		// of m_This (BYTE -1), which IsGate refuses.
+		d->chaveMin = 0;
+		d->chaveMax = 254;
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->chaveLivre = [dp](int) { return Livre(dp, 1, 99); };
 		d->cols = {
@@ -2774,6 +2991,10 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Quest" };
 		d->chavePt = { L"Quest" };
+		d->chaveEs = { L"Misión" };
+		d->chaveVi = { L"Nhiệm vụ" };
+		d->chaveMin = 0;
+		d->chaveMax = 199;		// LoadQuestInfo: QuestInfo[QuestIndex] with no check (MAX_QUEST 200, QuestInfo.h)
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->cols = {
 			Col(L"NPC", L"NPC", L"NPC", L"NPC", QNPC, 0, 56),
@@ -2801,12 +3022,16 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 			auto f = Txt(NomeArquivo(p), { p }, true, cpS, Plano(28, true, false), [](int, int c) -> Loc {
 				if (c == NS)
 					return S(2, 19);
+				// MONSTER_ATTRIBUTE (MonsterAttr.h): int fields, except m_Resistance[4] (BYTE, columns 24..27).
+				if (c >= 24 && c <= 27)
+					return N(c, 0, 255);
 				if (c >= 1 && c <= 27 && c != 2)
 					return N(c, 0, kZenMax);
 				return Loc();
 			});
 			FonteTxt* fp = f.get();
 			f->poeChave = PoeChave0;
+			f->maxPorArquivo = 255;		// LoadAttr stops after MAX_MONSTERATTRIBUTE (255) entries
 			f->modeloPara = [fp](int) { auto k = fp->Chaves(); return k.empty() ? -1 : k.back(); };
 			return f;
 		};
@@ -2822,25 +3047,37 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Index" };
 		d->chavePt = { L"Índice" };
+		d->chaveEs = { L"Índice" };
+		d->chaveVi = { L"Chỉ số" };
 		d->chaveTexto = [](int k, int) { return Dec(k); };
+		d->chaveMin = 0;
+		d->chaveMax = 255;		// Npcname: Type is BYTE and the client has 256 at most (MAX_MONSTER)
 		d->chaveLivre = [dp](int) { return Livre(dp, 0, 255); };
 		d->cols = {
 			Col(L"Name (server)", L"Nome (servidor)", L"Nombre (servidor)", L"Tên (server)", NS, 1, 150, true),
 			Col(L"Name (client)", L"Nome (cliente)", L"Nombre (cliente)", L"Tên (client)", NC, 2, 150, true),
 		};
-		static const wchar_t* at[28][2] = {
-			{}, { L"Rate", L"Taxa" }, {}, { L"Level", L"Nível" }, { L"HP", L"HP" }, { L"MP", L"MP" },
-			{ L"Dmg min", L"Dano mín" }, { L"Dmg max", L"Dano máx" }, { L"Defense", L"Defesa" }, { L"Magic def.", L"Def. mágica" },
-			{ L"Attack rate", L"Taxa de ataque" }, { L"Block", L"Bloqueio" }, { L"Move range", L"Alcance mov." },
-			{ L"Attack type", L"Tipo de ataque" }, { L"Attack range", L"Alcance ataque" }, { L"View range", L"Visão" },
-			{ L"Move speed", L"Vel. mov." }, { L"Attack speed", L"Vel. ataque" }, { L"Regen time", L"Renascer" },
-			{ L"Attribute", L"Atributo" }, { L"Item rate", L"Taxa item" }, { L"Zen rate", L"Taxa zen" },
-			{ L"Max item lv", L"Nível máx. item" }, { L"Skill", L"Skill" }, { L"Res. ice", L"Res. gelo" },
-			{ L"Res. poison", L"Res. veneno" }, { L"Res. lightning", L"Res. raio" }, { L"Res. fire", L"Res. fogo" },
+		// en, pt, es, vi.
+		static const wchar_t* at[28][4] = {
+			{}, { L"Rate", L"Taxa", L"Tasa", L"Tỉ lệ" }, {}, { L"Level", L"Nível", L"Nivel", L"Cấp" }, { L"HP", L"HP", L"HP", L"HP" }, { L"MP", L"MP", L"MP", L"MP" },
+			{ L"Dmg min", L"Dano mín", L"Daño mín", L"ST min" }, { L"Dmg max", L"Dano máx", L"Daño máx", L"ST max" },
+			{ L"Defense", L"Defesa", L"Defensa", L"Phòng thủ" }, { L"Magic def.", L"Def. mágica", L"Def. mágica", L"Thủ phép" },
+			{ L"Attack rate", L"Taxa de ataque", L"Tasa de ataque", L"Tỉ lệ tấn công" }, { L"Block", L"Bloqueio", L"Bloqueo", L"Chặn" },
+			{ L"Move range", L"Alcance mov.", L"Alcance mov.", L"Phạm vi di chuyển" },
+			{ L"Attack type", L"Tipo de ataque", L"Tipo de ataque", L"Kiểu tấn công" }, { L"Attack range", L"Alcance ataque", L"Alcance ataque", L"Tầm tấn công" },
+			{ L"View range", L"Visão", L"Visión", L"Tầm nhìn" },
+			{ L"Move speed", L"Vel. mov.", L"Vel. mov.", L"Tốc độ di chuyển" }, { L"Attack speed", L"Vel. ataque", L"Vel. ataque", L"Tốc độ tấn công" },
+			{ L"Regen time", L"Renascer", L"Reaparición", L"Thời gian hồi sinh" },
+			{ L"Attribute", L"Atributo", L"Atributo", L"Thuộc tính" }, { L"Item rate", L"Taxa item", L"Tasa objeto", L"Tỉ lệ vật phẩm" },
+			{ L"Zen rate", L"Taxa zen", L"Tasa zen", L"Tỉ lệ zen" },
+			{ L"Max item lv", L"Nível máx. item", L"Nivel máx. objeto", L"Cấp vật phẩm tối đa" }, { L"Skill", L"Skill", L"Habilidad", L"Kỹ năng" },
+			{ L"Res. ice", L"Res. gelo", L"Res. hielo", L"Kháng băng" },
+			{ L"Res. poison", L"Res. veneno", L"Res. veneno", L"Kháng độc" }, { L"Res. lightning", L"Res. raio", L"Res. rayo", L"Kháng sét" },
+			{ L"Res. fire", L"Res. fogo", L"Res. fuego", L"Kháng lửa" },
 		};
 		for (int c = 1; c < 28; ++c)
 			if (c != 2)
-				d->cols.push_back(Col(at[c][0], at[c][1], at[c][1], at[c][0], c, 1, 64));
+				d->cols.push_back(Col(at[c][0], at[c][1], at[c][2], at[c][3], c, 1, 64));
 		docs.push_back(std::move(d));
 	}
 
@@ -2856,6 +3093,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Index" };
 		d->chavePt = { L"Índice" };
+		d->chaveEs = { L"Índice" };
+		d->chaveVi = { L"Chỉ số" };
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->texto = true;
 		d->campoTexto = 0;
@@ -2887,6 +3126,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Dialog" };
 		d->chavePt = { L"Diálogo" };
+		d->chaveEs = { L"Diálogo" };
+		d->chaveVi = { L"Hội thoại" };
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->texto = true;
 		d->campoTexto = 0;
@@ -2926,11 +3167,17 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 			d->arqC = q ? L"FilterName.bmd" : L"Filter.bmd";
 			padrao.push_back({ d.get(), L"", loc + d->arqC });
 			d->fabC = [cpC, q](const std::wstring& p) -> std::unique_ptr<Fonte> {
-				return Bmd(NomeArquivo(p), p, cpC, 20, 1000, q ? 0x2BC1 : 0x3E7D, true,
+				auto f = Bmd(NomeArquivo(p), p, cpC, 20, 1000, q ? 0x2BC1 : 0x3E7D, true,
 					[](int, int c) -> Loc { return c == 0 ? S(0, 19) : Loc(); });
+				// An empty word in the middle cuts the list in the client: Valida refuses it (it is not removed
+				// silently, so the indices the user sees do not shift).
+				f->paraNoVazio = true;
+				return f;
 			};
 			d->chaveEn = { L"Index" };
 			d->chavePt = { L"Índice" };
+			d->chaveEs = { L"Índice" };
+			d->chaveVi = { L"Chỉ số" };
 			d->chaveTexto = [](int k, int) { return Dec(k); };
 			d->texto = true;
 			d->campoTexto = 0;
@@ -2958,6 +3205,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Number" };
 		d->chavePt = { L"Número" };
+		d->chaveEs = { L"Número" };
+		d->chaveVi = { L"Số" };
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->chaveLivre = [dp](int) { int m = 0; for (int k : dp->linhas) m = std::max(m, k + 1); return m <= 32767 ? m : -1; };
 		d->texto = true;
@@ -2985,12 +3234,16 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 				const bool ok = v.size() == 7 && isdigit((unsigned char)v[0]) && v[1] == '.' && isdigit((unsigned char)v[2]) && isdigit((unsigned char)v[3])
 					&& v[4] == '.' && isdigit((unsigned char)v[5]) && isdigit((unsigned char)v[6]);
 				if (!ok)
-					erro = L"ClientExeVersion tem de ser N.NN.NN (o GS pega 1 dígito, 2 e 2: Gamemain.cpp:1266-1275)";
+					erro = Tr(L"ClientExeVersion must be N.NN.NN (the GS takes 1 digit, 2 and 2: Gamemain.cpp:1266-1275)",
+						L"ClientExeVersion tem de ser N.NN.NN (o GS pega 1 dígito, 2 e 2: Gamemain.cpp:1266-1275)",
+						L"ClientExeVersion debe ser N.NN.NN (el GS toma 1 dígito, 2 y 2: Gamemain.cpp:1266-1275)",
+						L"ClientExeVersion phải là N.NN.NN (GS lấy 1 chữ số, 2 và 2: Gamemain.cpp:1266-1275)");
 				return ok;
 			}
 			if (k == 1 && v.size() != 16)
 			{
-				erro = L"ClientExeSerial tem de ter 16 caracteres (o serial do main.exe)";
+				erro = Tr(L"ClientExeSerial must have 16 characters (the main.exe serial)", L"ClientExeSerial tem de ter 16 caracteres (o serial do main.exe)",
+					L"ClientExeSerial debe tener 16 caracteres (el serial del main.exe)", L"ClientExeSerial phải có 16 ký tự (serial của main.exe)");
 				return false;
 			}
 			return true;
@@ -3000,6 +3253,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->chaveEn = { L"Section", L"Key" };
 		d->chavePt = { L"Seção", L"Chave" };
+		d->chaveEs = { L"Sección", L"Clave" };
+		d->chaveVi = { L"Mục", L"Khóa" };
 		d->chaveTexto = [](int k, int i) {
 			if (k < 0 || k >= (int)ARRAYSIZE(kCommonloc))
 				return std::wstring();
@@ -3007,6 +3262,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		};
 		d->extraEn = L"What it is";
 		d->extraPt = L"O que é";
+		d->extraEs = L"Qué es";
+		d->extraVi = L"Là gì";
 		d->extra = [](int k) -> std::wstring {
 			switch (k)
 			{
@@ -3066,6 +3323,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 				d->EscolheArquivo(0);
 			d->chaveEn = { L"#" };
 			d->chavePt = { L"#" };
+			d->chaveEs = { L"#" };
+			d->chaveVi = { L"#" };
 			d->chaveTexto = [dp](int k, int) {
 				for (size_t i = 0; i < dp->linhas.size(); ++i)
 					if (dp->linhas[i] == k)
@@ -3075,6 +3334,8 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 			d->chaveLivre = [dp](int) { return dp->proxNova++; };
 			d->extraEn = L"Item";
 			d->extraPt = L"Item";
+			d->extraEs = L"Objeto";
+			d->extraVi = L"Vật phẩm";
 			d->extra = [dp](int k) -> std::wstring {
 				if (!g_catalogo || !dp->s || !dp->s->Tem(k))
 					return L"";

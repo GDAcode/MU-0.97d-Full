@@ -1147,6 +1147,12 @@ void ReadCommonServerInfo()
 
 	GetPrivateProfileString("GameServerInfo", "Language", "0", szTemp, 5, gDirPath.GetNewPath("commonserver.cfg"));
 	gLanguage	= atoi(szTemp);
+	// NOT in 0.96.40: outside 0..5 no case of the switch below runs and the file names stay empty.
+	if( gLanguage < 0 || gLanguage > 5 )
+	{
+		LogAdd("[Language] %d is not 0..5, using 0 (kor)", gLanguage);
+		gLanguage = 0;
+	}
 
 	gStalkProtocol = GetPrivateProfileInt("GameServerInfo", "StalkProtocol", 0, gDirPath.GetNewPath("commonserver.cfg"));
 	GetPrivateProfileString("GameServerInfo", "StalkProtocolId", "0", gStalkProtocolId, MAX_IDSTRING, gDirPath.GetNewPath("commonserver.cfg"));
@@ -1237,6 +1243,35 @@ void ReadCommonServerInfo()
 		gNonPK = GetPrivateProfileInt("GameServerInfo", "NonPK", 0, "..\\data\\Serverinfo.dat");
 		if( gNonPK ) LogAdd("NON-PK Server");
 		break;
+	}
+
+	// NOT in 0.96.40: only Data\lang\kor (and message_kor.wtf) came with the package. With Language = 1..5
+	// the original opens files that do not exist - commonloc.cfg missing even crashes in the strtok of the
+	// client version below. Each missing file of the chosen language falls back to the Korean one (logged);
+	// gLanguage stays, so the language-specific rules still apply. A real lang\eng (etc.) folder, when it
+	// exists, is used as before.
+	if( gLanguage != 0 )
+	{
+		struct { char* path; const char* kor; } fallback[] = {
+			{ szlMsgName,				"message_kor.wtf" },
+			{ szItemTextFileName,		"lang\\kor\\item(kor).txt" },
+			{ szSkillTextFileName,		"lang\\kor\\skill(kor).txt" },
+			{ szCheckSum,				"lang\\kor\\CheckSum.dat" },
+			{ szCommonlocIniFileName,	"lang\\kor\\commonloc.cfg" },
+			{ szQuestTextFileName,		"lang\\kor\\Quest(Kor).txt" },
+		};
+
+		for( int n = 0; n < (int)(sizeof(fallback) / sizeof(fallback[0])); n++ )
+		{
+			if( IsFile(fallback[n].path) == FALSE )
+			{
+				LogAdd("[Language %d] %s not found, using %s", gLanguage, fallback[n].path, fallback[n].kor);
+				strcpy(fallback[n].path, gDirPath.GetNewPath((char*)fallback[n].kor));
+
+				if( fallback[n].path == szCheckSum )
+					g_MultiChecksum.SetFilePath(gDirPath.GetNewPath("lang\\kor"));
+			}
+		}
 	}
 
 	CheckSumFileLoad(szCheckSum);

@@ -174,6 +174,7 @@ struct Contexto
 	HGLRC rc = nullptr;
 	uint32_t* bits = nullptr;
 	int w = 0, h = 0;
+	bool semOpenGL = false;		// the context could not be created: does not try again (each try leaked a DIB)
 	std::map<int, std::unique_ptr<Bmd>> modelos;
 	std::set<int> modelosFalhos;
 	std::map<std::string, Tex> texturas;		// key: lowercase relative path
@@ -1109,6 +1110,8 @@ bool GaranteContexto(Contexto& c, int w, int h)
 {
 	if (c.rc && c.w >= w && c.h >= h)
 		return true;
+	if (c.semOpenGL)
+		return false;
 	// The generic OpenGL stays bound to the bitmap the context was born with: swapping the DIB under it ruins
 	// the drawing. It starts big (1024) and, if that is still not enough, redoes everything (context, DC, DIB and textures).
 	const int nw = std::max(w, std::max(c.w, 1024)), nh = std::max(h, std::max(c.h, 1024));
@@ -1137,9 +1140,25 @@ bool GaranteContexto(Contexto& c, int w, int h)
 	HBITMAP dib = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
 	if (!dib)
 		return false;
+	// Failed before the context existed: frees the DC and the DIB (otherwise ~4 MB stayed behind per item)
+	// and does not try again.
+	auto falha = [&c, dib]() {
+		if (c.dc)
+		{
+			SelectObject(c.dc, c.dibOld);
+			DeleteDC(c.dc);
+			c.dc = nullptr;
+		}
+		c.dibOld = nullptr;
+		DeleteObject(dib);
+		c.semOpenGL = true;
+		return false;
+	};
 	if (!c.dc)
 	{
 		c.dc = CreateCompatibleDC(nullptr);
+		if (!c.dc)
+			return falha();
 		c.dibOld = (HBITMAP)SelectObject(c.dc, dib);
 		PIXELFORMATDESCRIPTOR pfd{};
 		pfd.nSize = sizeof(pfd);
@@ -1151,10 +1170,10 @@ bool GaranteContexto(Contexto& c, int w, int h)
 		pfd.iLayerType = PFD_MAIN_PLANE;
 		const int pf = ChoosePixelFormat(c.dc, &pfd);
 		if (!pf || !SetPixelFormat(c.dc, pf, &pfd))
-			return false;
+			return falha();
 		c.rc = wglCreateContext(c.dc);
 		if (!c.rc)
-			return false;
+			return falha();
 	}
 	c.dib = dib;
 	c.bits = static_cast<uint32_t*>(bits);

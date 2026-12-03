@@ -165,6 +165,14 @@ void CGWarehouseMoneyInOut(int aIndex, LPPMSG_WAREHOUSEMONEYINOUT lpMsg)
 		GCWarehouseInventoryMoneySend(aIndex, 0x00, 0,0);
 		return;
 	}
+	// SECURITY FIX (2026-12-02): zen duplication. Only state was tested, and accepting a trade also sets
+	// state = 1, so zen could be withdrawn from the (closed, already saved) vault during a trade and the vault
+	// reloaded later with the old amount. The vault must be the open interface and its list loaded (state 1).
+	if( lpObj->m_IfState.use == 0 || lpObj->m_IfState.type != I_WAREHOUSE || lpObj->m_IfState.state != 1 )
+	{
+		GCWarehouseInventoryMoneySend(aIndex, 0x00, 0,0);
+		return;
+	}
 	switch( lpMsg->Type )
 	{
 	case 0 :	// 입금
@@ -210,8 +218,14 @@ void CGWarehouseMoneyInOut(int aIndex, LPPMSG_WAREHOUSEMONEYINOUT lpMsg)
 			GCWarehouseInventoryMoneySend(aIndex, 0x00, 0,0);
 			return;
 		}
+		// SECURITY FIX (2026-12-02): refuse a withdrawal that would pass the zen cap (the excess would be lost).
+		if( (__int64)lpObj->Money + money > MAX_ZEN )
+		{
+			GCWarehouseInventoryMoneySend(aIndex, 0x00, 0,0);
+			return;
+		}
 		lpObj->WarehouseMoney -= money;
-		lpObj->Money += money;
+		lpObj->Money = gObjMoneyAddCapped(lpObj->Money, money);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 		// 0.96.40: withdrawal pays the warehouse fee from the inventory or, failing that, from the warehouse itself;
 		// if neither covers it, the withdrawal is undone
 		{
@@ -283,7 +297,12 @@ void CGWarehouseUseEnd(int aIndex)
 	pMsg.h.size		= sizeof( pMsg );
 	DataSend( aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 
-	GDSetWarehouseList(aIndex);
+	// SECURITY FIX (2026-12-02): save the vault only if it really is the open, loaded interface. Before, 0x82
+	// saved WarehouseMoney / the vault grid at any time (e.g. in the middle of a trade).
+	if( lpObj->m_IfState.use && lpObj->m_IfState.type == I_WAREHOUSE && lpObj->m_IfState.state == 1 )
+	{
+		GDSetWarehouseList(aIndex);
+	}
 	//GJSetCharacterInfo(lpObj, aIndex);
 	GDUserItemSave(lpObj);
 
@@ -323,11 +342,64 @@ typedef struct
 	char		LastJoominNumber[10];	// +6
 } PMSG_WAREHOUSEPASSSEND, *LPPMSG_WAREHOUSEPASSSEND;
 
+// SECURITY FIX (2026-12-02): the 4-digit vault PIN (and the personal number) could be tried without limit.
+// Now, per account: 5 wrong tries lock the vault PIN for 5 minutes and disconnect the player. The lock is
+// kept by account name, so reconnecting does not reset it.
+#include <map>
+#include <string>
+#define WH_PW_MAX_FAILS		5
+#define WH_PW_LOCK_MS		(5*60*1000)
+struct WH_PW_FAIL { int fails; DWORD lockUntil; };
+static std::map<std::string, WH_PW_FAIL> s_WhPwFail;
+
+static std::string WhPwKey(int aIndex)
+{
+	char id[MAX_IDSTRING+1];
+	memcpy(id, gObj[aIndex].AccountID, MAX_IDSTRING);
+	id[MAX_IDSTRING] = 0;
+	for( int i = 0; id[i]; i++ ) id[i] = (char)tolower((unsigned char)id[i]);
+	return std::string(id);
+}
+
+static BOOL WhPwIsLocked(int aIndex)
+{
+	std::map<std::string, WH_PW_FAIL>::iterator it = s_WhPwFail.find(WhPwKey(aIndex));
+	if( it == s_WhPwFail.end() ) return FALSE;
+	if( it->second.lockUntil != 0 && (int)(it->second.lockUntil - GetTickCount()) > 0 ) return TRUE;
+	if( it->second.lockUntil != 0 ) s_WhPwFail.erase(it);	// lock expired
+	return FALSE;
+}
+
+static void WhPwFail(int aIndex)
+{
+	WH_PW_FAIL & f = s_WhPwFail[WhPwKey(aIndex)];
+	f.fails++;
+	if( f.fails >= WH_PW_MAX_FAILS )
+	{
+		f.fails = 0;
+		f.lockUntil = GetTickCount() + WH_PW_LOCK_MS;
+		LogAddC(LOGC_RED, "[Warehouse] [%s][%s] %d wrong vault passwords: locked for 5 minutes, disconnected",
+			gObj[aIndex].AccountID, gObj[aIndex].Name, WH_PW_MAX_FAILS);
+		CloseClient(aIndex);
+	}
+}
+
+static void WhPwOk(int aIndex)
+{
+	s_WhPwFail.erase(WhPwKey(aIndex));
+}
+
 void GCWarehouseRecivePassword(int aIndex, LPBYTE aRecv)
 {
 	LPPMSG_WAREHOUSEPASSSEND lpMsg = (LPPMSG_WAREHOUSEPASSSEND)aRecv;
 
 	if( bCanWarehouseLock == FALSE ) return;
+
+	if( WhPwIsLocked(aIndex) )
+	{
+		GCWarehouseStateSend(aIndex, (lpMsg->Type == 0x00) ? 10 : 13);
+		return;
+	}
 
 	int pw = lpMsg->Pass;
 
@@ -338,12 +410,14 @@ void GCWarehouseRecivePassword(int aIndex, LPBYTE aRecv)
 		{
 			if( gObj[aIndex].WarehousePW == pw )
 			{
+				WhPwOk(aIndex);
 				gObj[aIndex].WarehouseLock = 0;
 				GCWarehouseStateSend(aIndex, 12);
 			}
 			else
 			{
 				GCWarehouseStateSend(aIndex, 10);
+				WhPwFail(aIndex);
 			}
 		}
 		break;
@@ -356,6 +430,7 @@ void GCWarehouseRecivePassword(int aIndex, LPBYTE aRecv)
 			if( gObjTaiwanJoominCheck(aIndex, szJoomin) == FALSE )
 			{
 				GCWarehouseStateSend(aIndex, 13);
+				WhPwFail(aIndex);
 				return;
 			}
 			gObj[aIndex].WarehousePW   = pw;
@@ -375,6 +450,7 @@ void GCWarehouseRecivePassword(int aIndex, LPBYTE aRecv)
 			if( gObjTaiwanJoominCheck(aIndex, szJoomin) == FALSE )
 			{
 				GCWarehouseStateSend(aIndex, 13);
+				WhPwFail(aIndex);
 				return;
 			}
 			gObj[aIndex].WarehouseLock = 0;

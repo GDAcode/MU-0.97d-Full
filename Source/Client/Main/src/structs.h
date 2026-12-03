@@ -434,7 +434,7 @@ typedef struct CHARACTER_MACHINE
     bool    IsZeroDurability(void);         // @ 0x0047C090 (__thiscall; CharacterMachine_IsZeroDurability in Ghidra, IsZeroDurability in 5.2; return in AL)
     void    CalculateNextExperience(void);  // @ 0x0047C040 (__thiscall, no arguments; reads Level +0x0E, writes NextExperince +0x34; ZzzInfomation.cpp; ReceiveLevelUp calls it at 0x00430948)
     void    CalculateAll(void);             // @ 0x0047C0B0 (__thiscall; Ghidra name; ProtocolRecvDispatch calls it at 0x004399B2)
-    void    GetMagicSkillDamage(int iType, int* piMinDamage, int* piMaxDamage); // @ 0x0047C1E0 (__thiscall, RET 0xC; 5.2 name; only PENDING until ported; RenderCharacterInfoWindow calls it at 0x004EA4F6)
+    void    GetMagicSkillDamage(int iType, int* piMinDamage, int* piMaxDamage); // @ 0x0047C1E0 (__thiscall, RET 0xC; 5.2 name; ZzzInfomation.cpp; RenderCharacterInfoWindow calls it at 0x004EA4F6)
 } CHARACTER_MACHINE;
 
 C_ASSERT(FIELD_OFFSET(CHARACTER_MACHINE, Equipment) == 0x218);
@@ -1126,7 +1126,7 @@ C_ASSERT(sizeof(MARK_t) == 0x50);
 // Party member (Party 0x083111E8; PARTY_t in 5.2). 0x24 bytes: the index stride in
 // ProtocolRecvDispatch, headcode 0x44 (`LEA EAX,[EAX + EAX*8]` / `LEA ESI,[EAX*4 + 0x83111E8]`,
 // 0x00439BDE). Only +0x18 has a verified reader: 0x44 writes there the byte min(b & 0xF, 10) - the stepHP
-// of 5.2 in the same case. The rest, who writes it (ReceivePartyList, 0x00433C60), was not ported.
+// of 5.2 in the same case. The rest is written by ReceivePartyList (0x00433C60, WSclient.cpp).
 // SelectCharacter (0x004AB6A0) and SelectPartyMember (0x004E1020): +0x00 is the name compared (strncmp)
 // with the ID of the characters, +0x1C the index of the member in CharactersClient (signed dword: -1 not
 // found, -2 not processed, -3 the hero; index in 5.2, same offset) and +0x20 a dword zeroed before

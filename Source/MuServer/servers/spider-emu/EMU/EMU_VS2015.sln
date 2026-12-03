@@ -49,12 +49,6 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Database", "..\Libs\Databas
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ConnectServer", "..\ConnectServer Source\ConnectServer.vcxproj", "{027CBEC9-2198-4497-A533-6B0AC4DC5EB6}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ExDB", "..\ExDB Source\ExDB.vcxproj", "{6F29B355-D44D-4AE7-BE8A-A1AF6A404789}"
-EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RankingServer", "..\RankingServer Source\RankingServer.vcxproj", "{2E7A99FF-5E27-4B25-A680-4C535245213E}"
-EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EventServer", "..\EventServer Source\EventServer.vcxproj", "{822E5A44-4E51-48B5-A672-2812CC67F8C3}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
@@ -97,18 +91,6 @@ Global
 		{027CBEC9-2198-4497-A533-6B0AC4DC5EB6}.Debug|Win32.Build.0 = Debug|Win32
 		{027CBEC9-2198-4497-A533-6B0AC4DC5EB6}.Release|Win32.ActiveCfg = Release|Win32
 		{027CBEC9-2198-4497-A533-6B0AC4DC5EB6}.Release|Win32.Build.0 = Release|Win32
-		{6F29B355-D44D-4AE7-BE8A-A1AF6A404789}.Debug|Win32.ActiveCfg = Debug|Win32
-		{6F29B355-D44D-4AE7-BE8A-A1AF6A404789}.Debug|Win32.Build.0 = Debug|Win32
-		{6F29B355-D44D-4AE7-BE8A-A1AF6A404789}.Release|Win32.ActiveCfg = Release|Win32
-		{6F29B355-D44D-4AE7-BE8A-A1AF6A404789}.Release|Win32.Build.0 = Release|Win32
-		{2E7A99FF-5E27-4B25-A680-4C535245213E}.Debug|Win32.ActiveCfg = Debug|Win32
-		{2E7A99FF-5E27-4B25-A680-4C535245213E}.Debug|Win32.Build.0 = Debug|Win32
-		{2E7A99FF-5E27-4B25-A680-4C535245213E}.Release|Win32.ActiveCfg = Release|Win32
-		{2E7A99FF-5E27-4B25-A680-4C535245213E}.Release|Win32.Build.0 = Release|Win32
-		{822E5A44-4E51-48B5-A672-2812CC67F8C3}.Debug|Win32.ActiveCfg = Debug|Win32
-		{822E5A44-4E51-48B5-A672-2812CC67F8C3}.Debug|Win32.Build.0 = Debug|Win32
-		{822E5A44-4E51-48B5-A672-2812CC67F8C3}.Release|Win32.ActiveCfg = Release|Win32
-		{822E5A44-4E51-48B5-A672-2812CC67F8C3}.Release|Win32.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

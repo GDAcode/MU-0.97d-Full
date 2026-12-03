@@ -437,8 +437,39 @@ void CGGuildDelUser(LPPMSG_GUILDDELUSER lpMsg, int aIndex)	// 0x00420BF0
 	memset(memberid, 0, MAX_IDSTRING+1);
 	memset(guildname, 0, MAX_IDSTRING+1);
 
+	// SECURITY FIX (2026-12-02): lpGuild can still be NULL right after a guild change.
+	if( gObj[aIndex].lpGuild == NULL ) return;
+
 	memcpy(memberid, lpMsg->Name, MAX_IDSTRING);
 	strcpy(guildname, gObj[aIndex].lpGuild->Name);
+
+	// SECURITY FIX (2026-12-02): the name to remove comes from the packet. A member could remove any other
+	// name (only the master may kick) and the name went to the ExDB query. The master may only remove names
+	// that are in his own guild; any other member may only leave himself.
+	if( strcmp(gObj[aIndex].lpGuild->Names[0], gObj[aIndex].Name) == 0 )
+	{
+		BOOL bIsMember = FALSE;
+
+		for( int n = 0; n < MAX_GUILD; n++ )
+		{
+			if( gObj[aIndex].lpGuild->Use[n] && strcmp(gObj[aIndex].lpGuild->Names[n], memberid) == 0 )
+			{
+				bIsMember = TRUE;
+				break;
+			}
+		}
+		if( bIsMember == FALSE )
+		{
+			pMsg.Result = 0x00;
+			DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
+			return;
+		}
+	}
+	else
+	{
+		memset(memberid, 0, MAX_IDSTRING+1);
+		memcpy(memberid, gObj[aIndex].Name, MAX_IDSTRING);
+	}
 
 	// 길드 마스터 인가??
 	if( strcmp(gObj[aIndex].lpGuild->Names[0], gObj[aIndex].Name) == 0 )
@@ -554,6 +585,22 @@ void CGGuildMasterInfoSave(int aIndex, LPPMSG_GUILDINFOSAVE lpMsg)	// 0x004211B0
 {
 	char GuildName[MAX_GUILDNAMESTRING+1];
 	int len;
+
+	// SECURITY FIX (2026-12-02): 0x55 created the guild without asking for anything: no guild master NPC dialog,
+	// no level, already in a guild, guild creation disabled, or not even in game. The NPC (NpcTalk.cpp) opens
+	// the I_GUILDCREATE interface only after those tests, so 0x55 now requires that interface and repeats them.
+	if( gObjIsConnectedGP(aIndex) == FALSE ) return;
+
+	if( !(gObj[aIndex].m_IfState.use && gObj[aIndex].m_IfState.type == I_GUILDCREATE) ||
+		gObj[aIndex].GuildNumber > 0 || gGuildCreate == FALSE ||
+		gObjGuildMasterCapacityTest(&gObj[aIndex]) != 1 )
+	{
+		if( gObj[aIndex].m_IfState.use && gObj[aIndex].m_IfState.type == I_GUILDCREATE )
+		{
+			gObj[aIndex].m_IfState.use = 0;
+		}
+		return;
+	}
 
 	GuildName[MAX_GUILDNAMESTRING] = '\0';
 	memcpy(GuildName, lpMsg->GuildName, MAX_GUILDNAMESTRING);

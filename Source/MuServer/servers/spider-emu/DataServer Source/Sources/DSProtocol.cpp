@@ -439,7 +439,7 @@ void JGPGetCharList(CDSManager * thisManager, int aIndex, SDHP_GETCHARLIST * aRe
 					// ----
 					g_DbManager.Clear();
 					// ----
-					wsprintf(szTemp, "SELECT Inventory FROM Character WHERE Name='%s'", CharName[i]);
+					wsprintf(szTemp, "SELECT Inventory FROM Character WHERE Name='%s'", SqlQ(CharName[i]));
 					// ----
 					g_DbManager.GetAsBinary(szTemp, btInvetory);
 					g_DbManager.Clear();
@@ -572,15 +572,19 @@ void JGCharacterCreateRequest(CDSManager * thisManager, int aIndex, SDHP_CREATEC
 				{
 					pResult.Result = 0;
 				}
-				// ----
-				g_DbManager.ExecFormat("WZ_CreateCharacter '%s', '%s', '%d'", szAccountID, szName,
-					pResult.ClassSkin);
-				// ----
-				g_DbManager.Fetch();
-				// ----
-				pResult.Result = g_DbManager.GetInt(0);
-				// ----
-				g_DbManager.Clear();
+				// SECURITY FIX (2026-12-02): an invalid class set Result = 0 and the character was created anyway
+				// (WZ_CreateCharacter ran and overwrote Result). Only create it when the class is valid.
+				else
+				{
+					g_DbManager.ExecFormat("WZ_CreateCharacter '%s', '%s', '%d'", szAccountID, szName,
+						pResult.ClassSkin);
+					// ----
+					g_DbManager.Fetch();
+					// ----
+					pResult.Result = g_DbManager.GetInt(0);
+					// ----
+					g_DbManager.Clear();
+				}
 				// ----
 				if (pResult.Result == 1)
 				{
@@ -639,6 +643,71 @@ void JGCharDelRequest(CDSManager * thisManager, int aIndex, SDHP_CHARDELETE * aR
 	if ( lstrlen(aRecv->Name) < 1 )
 	{
 		pResult.Result = 0;
+	}
+	// ----
+	// SECURITY FIX (2026-12-02): guild cleanup. The GameServer filled Guild/GuildName from the LAST character
+	// played (not the one being deleted) and this server ignored them anyway. Deleting a guild master failed
+	// on the GuildMember -> Guild foreign key when the guild had members, and the guild was never removed.
+	// The guild is now resolved here from the deleted character itself:
+	//   - master of a guild that still has other members: refused (disband the guild first);
+	//   - master alone in the guild: the guild is deleted together with the character;
+	//   - ordinary member: the GuildMember row goes with the character (ON DELETE CASCADE).
+	if ( pResult.Result == 1 )
+	{
+		char szGuild[64]	= {0};
+		BOOL bOwner			= FALSE;
+		BOOL bMaster		= FALSE;
+		int iOthers			= 0;
+		// ----
+		if ( g_DbManager.ExecFormat("SELECT Name FROM Character WHERE AccountID='%s' AND Name='%s'", szAccountID, szName) == TRUE &&
+			 g_DbManager.Fetch() != SQL_NO_DATA )
+		{
+			bOwner = TRUE;
+		}
+		g_DbManager.Clear();
+		// ----
+		if ( bOwner == FALSE )
+		{
+			// Not a character of this account: nothing to delete (before, the DELETE matched 0 rows and the
+			// code still "succeeded" and wrote GameID6 into AccountCharacter).
+			pResult.Result = 0;
+		}
+		// ----
+		if ( bOwner == TRUE )
+		{
+			if ( g_DbManager.ExecFormat("SELECT G_Name FROM Guild WHERE G_Master='%s'", szName) == TRUE &&
+				 g_DbManager.Fetch() != SQL_NO_DATA )
+			{
+				g_DbManager.GetStr("G_Name", szGuild);
+				bMaster = (szGuild[0] != 0);
+			}
+			g_DbManager.Clear();
+		}
+		// ----
+		if ( bMaster == TRUE )
+		{
+			if ( g_DbManager.ExecFormat("SELECT COUNT(*) AS Cnt FROM GuildMember WHERE G_Name='%s' AND Name<>'%s'", szGuild, szName) == TRUE &&
+				 g_DbManager.Fetch() != SQL_NO_DATA )
+			{
+				iOthers = g_DbManager.GetInt("Cnt");
+			}
+			g_DbManager.Clear();
+			// ----
+			if ( iOthers > 0 )
+			{
+				g_Log.LogAdd(g_Colors.Red(), "[DSProtocol][JGCharDelRequest] :: %s is master of guild %s with %d member(s): delete refused",
+					szName, szGuild, iOthers);
+				pResult.Result = 0;
+			}
+			else
+			{
+				g_DbManager.ExecFormat("DELETE FROM GuildMember WHERE G_Name='%s'", szGuild);
+				g_DbManager.Clear();
+				g_DbManager.ExecFormat("DELETE FROM Guild WHERE G_Name='%s'", szGuild);
+				g_DbManager.Clear();
+				g_Log.LogAdd(g_Colors.Beige(), "[DSProtocol][JGCharDelRequest] :: guild %s removed with its master %s", szGuild, szName);
+			}
+		}
 	}
 	// ----
 	if ( pResult.Result == 1 )
@@ -712,7 +781,10 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 	pResult.Number = aRecv->Number;
 	pResult.result = 0;
 	// ----
-	g_DbManager.ExecFormat("SELECT cLevel, Class, LevelUpPoint, Experience, Strength, Dexterity, Vitality, Energy, Money, Life, MaxLife, Mana, MaxMana, MapNumber, MapPosX, MapPosY, MapDir, PkCount, PkLevel, PkTime, CtlCode, DbVersion FROM Character WHERE Name='%s'", szName);
+	// SECURITY FIX (2026-12-02): the character name comes from the client (F3 03) and nothing checked that it
+	// belongs to the logged-in account, so any player could enter the game with somebody else's character.
+	// The query now also requires AccountID; a name of another account returns no row (result = 0).
+	g_DbManager.ExecFormat("SELECT cLevel, Class, LevelUpPoint, Experience, Strength, Dexterity, Vitality, Energy, Money, Life, MaxLife, Mana, MaxMana, MapNumber, MapPosX, MapPosY, MapDir, PkCount, PkLevel, PkTime, CtlCode, DbVersion FROM Character WHERE Name='%s' AND AccountID='%s'", szName, szAccountID);
 	// ----
 	if ( g_DbManager.Fetch() != SQL_NO_DATA ) 
 	{
@@ -746,7 +818,7 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 		// ----
 		g_DbManager.Clear();
 		// ----
-		wsprintf(szTemp, "SELECT Inventory from Character where Name='%s'", szName);
+		wsprintf(szTemp, "SELECT Inventory from Character where Name='%s'", SqlQ(szName));
 		// ----
 		if (g_DbManager.GetAsBinary(szTemp, btTemp) == -1)
 		{
@@ -758,7 +830,7 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 		// ----
 		g_DbManager.Clear();
 		// ----
-		wsprintf(szTemp, "SELECT MagicList from Character where Name='%s'", szName);
+		wsprintf(szTemp, "SELECT MagicList from Character where Name='%s'", SqlQ(szName));
 		// ----
 		if (g_DbManager.GetAsBinary(szTemp, btTemp) == -1) 
 		{
@@ -769,7 +841,7 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 		// ----
 		g_DbManager.Clear();
 		// ----
-		wsprintf(szTemp, "SELECT Quest from Character where Name='%s'", szName);
+		wsprintf(szTemp, "SELECT Quest from Character where Name='%s'", SqlQ(szName));
 		// ----
 		if ( g_DbManager.GetAsBinary(szTemp, btTemp) == -1 ) 
 		{
@@ -814,7 +886,7 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 			// ----
 			g_DbManager.Clear();
 			// ----
-			wsprintf(szTemp, "SELECT SkillKey from OptionData where Name='%s'", szName);
+			wsprintf(szTemp, "SELECT SkillKey from OptionData where Name='%s'", SqlQ(szName));
 			// ----
 			g_DbManager.GetAsBinary(szTemp, btTemp2);
 			// ----
@@ -840,17 +912,17 @@ void GJSetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHAR_INFOSA
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "UPDATE Character SET Inventory=? WHERE Name='%s'", szName);
+	wsprintf(szTemp, "UPDATE Character SET Inventory=? WHERE Name='%s'", SqlQ(szName));
 	g_DbManager.SetAsBinary(szTemp, aRecv->dbInventory, sizeof(aRecv->dbInventory));
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "UPDATE Character SET MagicList=? WHERE Name='%s'", szName);
+	wsprintf(szTemp, "UPDATE Character SET MagicList=? WHERE Name='%s'", SqlQ(szName));
 	g_DbManager.SetAsBinary(szTemp, aRecv->dbMagicList, sizeof(aRecv->dbMagicList));
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "UPDATE Character SET Quest=? WHERE Name='%s'", szName);
+	wsprintf(szTemp, "UPDATE Character SET Quest=? WHERE Name='%s'", SqlQ(szName));
 	g_DbManager.SetAsBinary(szTemp, aRecv->dbQuest, sizeof(aRecv->dbQuest));
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
@@ -906,7 +978,7 @@ void DGGetWarehouseList(CDSManager * thisManager, int aIndex, SDHP_GETWAREHOUSED
 	// ----
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "SELECT Items FROM warehouse WHERE AccountID='%s'", szAccountID);
+	wsprintf(szTemp, "SELECT Items FROM warehouse WHERE AccountID='%s'", SqlQ(szAccountID));
 	// ----
 	if ( g_DbManager.GetAsBinary(szTemp, pResult.dbItems) < 0 )
 	{
@@ -931,7 +1003,7 @@ void GDSetWarehouseList(CDSManager * thisManager, int aIndex, SDHP_GETWAREHOUSED
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "UPDATE warehouse SET Items=? WHERE AccountID='%s'", szAccountID);
+	wsprintf(szTemp, "UPDATE warehouse SET Items=? WHERE AccountID='%s'", SqlQ(szAccountID));
 	// ----
 	g_DbManager.SetAsBinary(szTemp, aRecv->dbItems, sizeof(aRecv->dbItems));
 	g_DbManager.Fetch();
@@ -1005,7 +1077,7 @@ void GDUserItemSave(CDSManager * thisManager, int aIndex, SDHP_DBCHAR_ITEMSAVE *
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----
-	wsprintf(szTemp, "UPDATE Character SET Inventory=? WHERE Name='%s'", szName);
+	wsprintf(szTemp, "UPDATE Character SET Inventory=? WHERE Name='%s'", SqlQ(szName));
 	// ----
 	g_DbManager.SetAsBinary(szTemp, aRecv->dbInventory, sizeof(aRecv->dbInventory));
 	g_DbManager.Fetch();
@@ -1197,7 +1269,7 @@ void DGOptionDataRecv(CDSManager * thisManager, int aIndex, SDHP_SKILLKEYDATA * 
 		g_DbManager.Clear();
 	}
 	// ----
-	wsprintf(szTemp, "UPDATE OptionData SET SkillKey=? where Name='%s'", szName);
+	wsprintf(szTemp, "UPDATE OptionData SET SkillKey=? where Name='%s'", SqlQ(szName));
 	// ----
 	g_DbManager.SetAsBinary(szTemp, aRecv->SkillKeyBuffer, sizeof(aRecv->SkillKeyBuffer));
 	g_DbManager.Fetch();
@@ -1208,6 +1280,23 @@ void DGOptionDataRecv(CDSManager * thisManager, int aIndex, SDHP_SKILLKEYDATA * 
 void DGMoveOtherServer(CDSManager * thisManager, int aIndex, SDHP_CHARACTER_TRANSFER * aRecv)
 {
 	g_Log.LogAdd(g_Colors.Beige(), "[DSProtocol][DGMoveOtherServer] :: Error Character Transfer is not longer avaible");
+
+	// FIX (2026-12-02): answer "failed" (Result != 0). Without an answer the GameServer kept m_MoveOtherServer
+	// set and the character could not ask again until it reconnected. Server transfer (Webzen's server
+	// division service) does not exist in this server; the request only comes with gEnableServerDivision on.
+	struct
+	{
+		PBMSG_HEAD	h;
+		char		Account[10];
+		short		Number;
+		BYTE		Result;
+	} pResult;
+	memset(&pResult, 0, sizeof(pResult));
+	pResult.h.set(0xCF, sizeof(pResult));
+	memcpy(pResult.Account, aRecv->Account, 10);
+	pResult.Number = aRecv->Number;
+	pResult.Result = 1;
+	thisManager->DataSend(aIndex, (unsigned char*)&pResult, pResult.h.size);
 }
 //-----------------------------------------------------------------------------------------------------------
 

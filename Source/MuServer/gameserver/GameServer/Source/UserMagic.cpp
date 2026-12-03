@@ -28,6 +28,7 @@
 #include "User.h"
 #include "MagicDamage.h"
 #include "Gate.h"
+#include "BloodCastle.h"
 #include "PartyClass.h"
 #include "AcceptIp.h"
 #include "IpCache.h"
@@ -521,6 +522,23 @@ BOOL gObjCheckTeleportArea(int aIndex, BYTE x, BYTE y)
 
 	attr = MapC[lpObj->MapNumber].GetAttr(lpObj->X, lpObj->Y);
 	if( attr&1 ) return FALSE;
+
+	// SECURITY FIX (2026-12-02): the Blood Castle limits of PMoveProc also apply to the Teleport skill
+	// (8 cells could jump the entrance line before the start or the castle door).
+	if( CHECK_BLOODCASTLE(lpObj->MapNumber) )
+	{
+		int iBridge = lpObj->MapNumber-MAP_INDEX_BLOODCASTLE1;
+		switch( g_BloodCastle.GetCurrentState(iBridge) )
+		{
+		case BLOODCASTLE_STATE_CLOSED :
+			if( y > 15 ) return FALSE;
+			break;
+		case BLOODCASTLE_STATE_PLAYING :
+			if( y > 15 && !g_BloodCastle.CheckPlayStart(iBridge) ) return FALSE;
+			if( y > 76 && g_BloodCastle.m_BridgeData[iBridge].m_bCASTLE_DOOR_LIVE ) return FALSE;
+			break;
+		}
+	}
 
 	return TRUE;
 }

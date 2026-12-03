@@ -261,7 +261,7 @@ void CGItemGetRequest(LPPMSG_ITEMGETREQUEST lpMsg, int aIndex)
 			{
 				WORD hiWord, loWord;
 
-				gObj[aIndex].Money += lpItem->m_BuyMoney;
+				gObj[aIndex].Money = gObjMoneyAddCapped(gObj[aIndex].Money, lpItem->m_BuyMoney);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 				pResult.result = 0xFE;
 				hiWord = HIWORD(gObj[aIndex].Money);
 				loWord = LOWORD(gObj[aIndex].Money);
@@ -435,8 +435,13 @@ BOOL CGItemDropRequest(LPPMSG_ITEMTHROW lpMsg, int aIndex, int drop_type)
 		pResult.Result = 0x00;
 	}
 	
+	// SECURITY FIX (2026-12-02): the result was set to 0 but pInventory[Ipos] was still read below with
+	// Ipos up to 255 (the inventory has 76 slots). Stop here instead.
 	if( lpMsg->Ipos < 0 || lpMsg->Ipos > MAX_INVENTORY-1 ) 
+	{
 		pResult.Result = 0x00;
+		return FALSE;
+	}
 	
 	// 0.96.40 (0x0041932C): two-argument gObjCanItemTouch, type 0
 	if( gObjCanItemTouch(lpObj, 0) == FALSE )	// 아이템을 이동할 수 없다면

@@ -25,6 +25,10 @@ CREATE TABLE [dbo].[MEMB_INFO](
 	[sno__numb] [varchar](7) NOT NULL,
 	[mail_addr] [varchar](50) NULL,
 	[bloc_code] [varchar](1) NOT NULL CONSTRAINT [DF_MEMB_INFO_bloc_code] DEFAULT ((0)),
+	-- VIP level ('1'..'9', NULL = none) and its expiry date (NULL = no expiry). The JoinServer reads both on
+	-- every login (2026-12-02: they were missing, so every login logged an ODBC error).
+	[vip] [varchar](1) NULL,
+	[vipvence] [smalldatetime] NULL,
  CONSTRAINT [PK_MEMB_INFO] PRIMARY KEY CLUSTERED ([memb___id] ASC)
 )
 GO
@@ -43,6 +47,14 @@ GO
 ---------------------------------------------------------------------------------------------------
 -- Characters, vault and options (DataServer)
 ---------------------------------------------------------------------------------------------------
+
+-- Names saved with CharInfoSave = 1 (DataServer DGSetCharacterInfo). 2026-12-02: it was missing, so
+-- those saves logged an ODBC error.
+CREATE TABLE [dbo].[T_CurCharName](
+	[Name] [varchar](10) NOT NULL,
+	[SaveDate] [smalldatetime] NOT NULL CONSTRAINT [DF_T_CurCharName_SaveDate] DEFAULT (getdate())
+)
+GO
 
 CREATE TABLE [dbo].[AccountCharacter](
 	[Number] [int] IDENTITY(1,1) NOT NULL,
@@ -174,6 +186,8 @@ GO
 ---------------------------------------------------------------------------------------------------
 -- Event Server: lucky box chips (T_MU2003_EVENT) and stones (T_BLOOD_CASTLE). The 0.96.40 only
 -- talks in packets 0x01 to 0x07 (EventChipEventProtocolCore 0x004367D0).
+-- The Korean event procedures the EMU also calls (SP_REG_SERIAL, SP_REG_RINGGIFT, SP_REG_*_OFFLINE_GIFT) and
+-- their tables are in events.sql - run it after this file.
 ---------------------------------------------------------------------------------------------------
 
 CREATE TABLE [dbo].[T_MU2003_EVENT](

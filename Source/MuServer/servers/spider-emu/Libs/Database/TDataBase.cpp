@@ -48,7 +48,14 @@ bool CDataBase::Connect(const char * szHost, const char * szDataBase, const char
 	wsprintf((char *)InCon, "DRIVER=SQL Server;Server=%s;DATABASE=%s;UID=%s;PWD=%s;", szHost,
 		szDataBase, szUser, szPassword);
 	// ----
-	OnMessage((char *)InCon);
+	// SECURITY FIX (2026-12-02): the whole connection string, database password included, was written to the
+	// server window and to the log file. Log it with the password masked.
+	{
+		char szLogCon[512] = {0};
+		_snprintf(szLogCon, sizeof(szLogCon) - 1, "DRIVER=SQL Server;Server=%s;DATABASE=%s;UID=%s;PWD=****;", szHost,
+			szDataBase, szUser);
+		OnMessage(szLogCon);
+	}
 	// ----
 	m_Return = SQLDriverConnect(m_hDbc, NULL, InCon, sizeof(InCon), OutCon,
 		sizeof(OutCon), & cbOutCon, SQL_DRIVER_NOPROMPT);
@@ -174,11 +181,155 @@ bool CDataBase::Exec(const char * szQuery)
 }
 //-----------------------------------------------------------------------------------------------------------
 
+const char * SqlQ(const char * s, size_t nMaxIn)
+{
+	static __declspec(thread) char	szRing[8][160];
+	static __declspec(thread) int	iNext = 0;
+	// ----
+	char * szOut	= szRing[iNext];
+	iNext			= (iNext + 1) % 8;
+	// ----
+	size_t nOut		= 0;
+	// ----
+	if(s != NULL)
+	{
+		for(size_t i = 0; i < nMaxIn && s[i] != 0; i++)
+		{
+			size_t nNeed = (s[i] == '\'') ? 2 : 1;
+			// ----
+			if(nOut + nNeed >= sizeof(szRing[0]))
+			{
+				break;
+			}
+			// ----
+			szOut[nOut++] = s[i];
+			// ----
+			if(s[i] == '\'')
+			{
+				szOut[nOut++] = '\'';
+			}
+		}
+	}
+	// ----
+	szOut[nOut] = 0;
+	// ----
+	return szOut;
+}
+//-----------------------------------------------------------------------------------------------------------
+
+// SECURITY FIX (2026-12-02): SQL injection. Every %s in the EMU's queries sits inside quotes ('%s') and many of
+// those strings come straight from client packets (character names, guild member names, account ids...).
+// The old code pasted them with vsprintf, so a name like  'OR 1=1--  rewrote the query (one character delete
+// wiped the whole Character table). Here every %s argument has each ' doubled to '', which is how SQL Server
+// escapes a quote inside a string literal, so the value can never leave its quotes. The query is also built
+// with a bound: a query that does not fit in m_szTemp is refused instead of overflowing the buffer.
+// Supported conversions: %s, %d / %i / %u / %x / %X / %c (with optional flags, width, precision, h / l) and %%.
 bool CDataBase::ExecFormat(const char * szQuery, ...)
 {
+	const size_t	nCap	= sizeof(m_szTemp);
+	size_t			nOut	= 0;
+	bool			bOk		= true;
+	// ----
 	va_start(m_pArgs, szQuery);
-	vsprintf(m_szTemp, szQuery, m_pArgs);
+	// ----
+	for(const char * p = szQuery; bOk == true && *p != 0; p++)
+	{
+		if(*p != '%')
+		{
+			if(nOut + 1 >= nCap) { bOk = false; break; }
+			// ----
+			m_szTemp[nOut++] = *p;
+			// ----
+			continue;
+		}
+		// ----
+		const char * pStart = p++;
+		// ----
+		if(*p == '%')
+		{
+			if(nOut + 1 >= nCap) { bOk = false; break; }
+			// ----
+			m_szTemp[nOut++] = '%';
+			// ----
+			continue;
+		}
+		// ----
+		while(*p == '-' || *p == '+' || *p == ' ' || *p == '#' || *p == '0') p++;
+		while(*p >= '0' && *p <= '9') p++;
+		// ----
+		if(*p == '.')
+		{
+			p++;
+			// ----
+			while(*p >= '0' && *p <= '9') p++;
+		}
+		// ----
+		while(*p == 'h' || *p == 'l') p++;
+		// ----
+		const char cConv = *p;
+		// ----
+		if(cConv == 's')
+		{
+			const char * szArg = va_arg(m_pArgs, const char *);
+			// ----
+			if(szArg == NULL) szArg = "";
+			// ----
+			for(; *szArg != 0; szArg++)
+			{
+				size_t nNeed = (*szArg == '\'') ? 2 : 1;
+				// ----
+				if(nOut + nNeed >= nCap) { bOk = false; break; }
+				// ----
+				m_szTemp[nOut++] = *szArg;
+				// ----
+				if(*szArg == '\'')
+				{
+					m_szTemp[nOut++] = '\'';
+				}
+			}
+		}
+		else if(cConv == 'd' || cConv == 'i' || cConv == 'u' || cConv == 'x' || cConv == 'X' || cConv == 'c')
+		{
+			char szSpec[32]	= {0};
+			char szNum[64]	= {0};
+			size_t nSpec	= (size_t)(p - pStart) + 1;
+			// ----
+			if(nSpec >= sizeof(szSpec)) { bOk = false; break; }
+			// ----
+			memcpy(szSpec, pStart, nSpec);
+			// ----
+			int iArg = va_arg(m_pArgs, int);
+			// ----
+			if(cConv == 'c' && iArg == '\'')	// a quote passed as %c would also leave the literal
+			{
+				iArg = ' ';
+			}
+			// ----
+			int iLen = _snprintf(szNum, sizeof(szNum) - 1, szSpec, iArg);
+			// ----
+			if(iLen < 0 || nOut + (size_t)iLen >= nCap) { bOk = false; break; }
+			// ----
+			memcpy(&m_szTemp[nOut], szNum, iLen);
+			nOut += iLen;
+		}
+		else
+		{
+			bOk = false;	// unsupported conversion (or a lone % at the end): refuse rather than guess
+		}
+	}
+	// ----
 	va_end(m_pArgs);
+	// ----
+	if(bOk == false)
+	{
+		m_szTemp[0] = 0;
+		// ----
+		OnError("[CDataBase][ExecFormat] :: query refused (too long or unsupported format): %.80s", szQuery);
+		// ----
+		return false;
+	}
+	// ----
+	m_szTemp[nOut] = 0;
 	// ----
 	return Exec(m_szTemp);
 }
@@ -424,10 +575,9 @@ bool CDataBase::GetStrExec(char * szQuery, char * buf)
 }
 //-----------------------------------------------------------------------------------------------------------
 
-int CDataBase::GetAsBinary(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer)
+int CDataBase::GetAsBinaryN(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer, int nBufSize)
 {/* add Clear(); before query */
-	SQLCHAR * pSQLBuf;
-	SQLINTEGER BufLen;
+	SQLINTEGER BufLen = 0;
 	SQLCHAR SQLBinary[10000];
 	SQLINTEGER lOfs = 0;
 	SQLINTEGER SQLLen;
@@ -448,6 +598,13 @@ int CDataBase::GetAsBinary(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer)
 		return -1;
 	}
 
+	// SECURITY FIX (2026-12-02): only the first row is read, and every chunk is copied at the right offset
+	// and never past nBufSize (the rest of the column is drained and dropped). Returns the bytes copied.
+	if ( nBufSize <= 0 )
+	{
+		Clear();
+		return -1;
+	}
 	while ( true )
 	{
 		SQLResult = SQLFetch(m_hStmt);
@@ -455,7 +612,7 @@ int CDataBase::GetAsBinary(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer)
 		if ( SQLResult == SQL_NO_DATA )
 			break;
 
-		pSQLBuf = lpszReturnBuffer;
+		lOfs = 0;
 
 		while ( true )
 		{
@@ -476,19 +633,35 @@ int CDataBase::GetAsBinary(LPTSTR lpszStatement, LPBYTE OUT lpszReturnBuffer)
 			{
 				BufLen = SQLLen;
 			}
+			else if ( SQLResult == SQL_SUCCESS_WITH_INFO )
+			{
+				BufLen = sizeof(SQLBinary);
+			}
 			else
+			{
+				break;
+			}
+			if ( BufLen < 0 || BufLen > (SQLINTEGER)sizeof(SQLBinary) )
 			{
 				BufLen = sizeof(SQLBinary);
 			}
 
-			lOfs += BufLen;
-			memcpy(pSQLBuf, SQLBinary, BufLen);
-			pSQLBuf = &pSQLBuf[lOfs];
+			SQLINTEGER nCopy = BufLen;
+			if ( lOfs + nCopy > nBufSize )
+			{
+				nCopy = nBufSize - lOfs;
+			}
+			if ( nCopy > 0 )
+			{
+				memcpy(lpszReturnBuffer + lOfs, SQLBinary, nCopy);
+				lOfs += nCopy;
+			}
 		}
+		break;
 	}
 
 	//SQLFreeHandle(SQL_HANDLE_STMT, m_hStmt);
-	return BufLen;
+	return lOfs;
 }
 //-----------------------------------------------------------------------------------------------------------
 
@@ -499,7 +672,6 @@ void CDataBase::SetAsBinary(LPTSTR lpszStatement, LPBYTE lpBinaryBuffer, SQLUINT
 
 	SQLINTEGER cbValueSize = -0x64 - BinaryBufferSize;
 	SQLPOINTER pToken;
-	BYTE cBUFFER[10000];
 	SQLRETURN Result;
 
 	SQLBindParameter(m_hStmt, 1, SQL_PARAM_INPUT,
@@ -511,12 +683,14 @@ void CDataBase::SetAsBinary(LPTSTR lpszStatement, LPBYTE lpBinaryBuffer, SQLUINT
 
 	int lOfs=0;
 
+	// SECURITY FIX (2026-12-02): it copied a fixed 10000 bytes from the caller's buffer (much smaller: read past
+	// it) into a 10000-byte stack buffer and sent BinaryBufferSize bytes from there. Send the caller's buffer
+	// directly, exactly BinaryBufferSize bytes.
 	while ( Result == SQL_NEED_DATA )
 	{
-		memcpy(cBUFFER, lpBinaryBuffer, sizeof(cBUFFER));
-		Result = SQLPutData(m_hStmt, cBUFFER, BinaryBufferSize);
+		Result = SQLPutData(m_hStmt, lpBinaryBuffer, BinaryBufferSize);
 		Result = SQLParamData(m_hStmt, &pToken);
-		lOfs += sizeof(cBUFFER);
+		lOfs += BinaryBufferSize;
 	}
 
 	SQLParamData(m_hStmt, &pToken);

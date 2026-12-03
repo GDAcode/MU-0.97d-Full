@@ -102,8 +102,12 @@
 // 0x004110E0, 0x00411380, 0x004113E0, 0x00411440, 0x004114A0, 0x004114C0, 0x004114F0,
 // 0x00411D60, 0x00411D80) come from the toolchain: they are not written.
 //
-// NOT yet ported: the neighbors of CutText3 (0x0040C040-0x0040C16F) and whatever is left of
-// 0x00410AC0-0x0041154F / 0x00411DC0-0x00411EFF that does not belong to the container.
+// Neighbors (checked against original/main.exe on 2026-12-02): 0x0040C040-0x0040C16F is TextureScript
+// (TextureScript.cpp). Every function called in 0x00410AC0-0x0041154F / 0x00411DC0-0x00411EFF is either
+// listed above, the container code, or compiler-generated: 0x00411DE0 is the destructor of
+// CUITextListBox<GUILDLIST_TEXT> (vtable 0x0054D754, generated from the template), 0x00411EB0/0x00411EC0/
+// 0x00411EE0 are CRT static initializers and atexit thunks, 0x00411EF0 is the language initializer
+// (Winmain.cpp). Nothing hand-written is left to port.
 //
 // Names: UIControls.cpp from 5.2. Body: 0.97d binary.
 //

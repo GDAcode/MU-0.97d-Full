@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported before Microsoft.Cpp.targets (ForceImportBeforeCppTargets) to build the EMU with
-     VS2022 without editing its .vcxproj files. Output goes to Source/build/emu. -->
+<!-- Imported before Microsoft.Cpp.targets (ForceImportBeforeCppTargets) to put the EMU output in
+     Source/build/emu. Optional since 2026-12-02: the .vcxproj files now use the installed toolset and SDK 10. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <EmuRaiz>$(MSBuildThisFileDirectory)..\spider-emu\</EmuRaiz>
@@ -27,8 +27,4 @@
       <AdditionalLibraryDirectories>$(EmuRaiz)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Lib>
   </ItemDefinitionGroup>
-  <!-- libs.h asks for libxml2.lib in EMU/Debug in both configurations; the package ships it in lib/. -->
-  <Target Name="EmuCopiaLibxml" BeforeTargets="Link">
-    <Copy SourceFiles="$(EmuRaiz)lib\libxml2.lib" DestinationFolder="$(EmuSaida)EMU\Debug" SkipUnchangedFiles="true" />
-  </Target>
 </Project>

@@ -89,12 +89,13 @@
 // PartObjectColor: 0x004FF4E4 (index - 1) and 0x004FF534 (color). SpdMu97x graft point (customglow):
 // CALL 0x004FFA75 in RenderPartObjectBodyColor.
 //
-// Calls not yet ported: ClearActionObject 0x004F5B30,
-// BMD::Animation 0x0043F070, BMD::Transform 0x0043F4F0,
-// AddTerrainAttributeRange 0x004F2400, CreateParticle 0x004731A0, CreateJoint 0x0046BEC0; from
-// MoveObject: TurnAngle2 0x0043D1C0, BMD::PlayAnimation 0x0043FAB0, CreateEffect
-// 0x0045F7C0, CreateFire 0x0046AE70, CheckSkull 0x0046B080, AddTerrainLight 0x004F2C50; from
-// BodyLight: RequestTerrainLight 0x004F2EF0. Ported in other files: Alpha 0x0043D5D0
+// Calls (all ported): ClearActionObject 0x004F5B30 (here),
+// BMD::Animation 0x0043F070, BMD::Transform 0x0043F4F0 (ZzzBMD),
+// AddTerrainAttributeRange 0x004F2400 (ZzzLodTerrain), CreateParticle 0x004731A0 (ZzzEffectParticle),
+// CreateJoint 0x0046BEC0 (ZzzEffectJoint); from MoveObject: TurnAngle2 0x0043D1C0 (ZzzAI),
+// BMD::PlayAnimation 0x0043FAB0 (ZzzBMD), CreateEffect 0x0045F7C0 (ZzzEffect), CreateFire 0x0046AE70 /
+// CheckSkull 0x0046B080 (ZzzEffectBlurSpark), AddTerrainLight 0x004F2C50 (ZzzLodTerrain); from
+// BodyLight: RequestTerrainLight 0x004F2EF0 (ZzzLodTerrain). Also in other files: Alpha 0x0043D5D0
 // (ZzzAI), TestFrustrum2D 0x004F4580 (ZzzLodTerrain), CreateSprite 0x00477370
 // (ZzzEffectSprite), PlayBuffer 0x00404A60. CRT: operator new 0x0053D1AE, operator delete
 // 0x0053D08C, rand 0x0053D633, __ftol 0x0053D6A8.

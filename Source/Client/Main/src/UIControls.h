@@ -5,7 +5,7 @@
 //
 // Ported: CUIMessage, CUIControl, CUITextListBox<T>, CUISimpleChatListBox, CUIGuildListBox,
 // CUIRenderText, IUIRenderText and the two implementations (CUIRenderTextAdvance and
-// CUIRenderTextOriginal) and CutText3 (0x0040C170). The neighbors 0x0040C040-0x0040C16F are missing.
+// CUIRenderTextOriginal) and CutText3 (0x0040C170). The neighbors 0x0040C040-0x0040C16F are TextureScript (TextureScript.h).
 //
 // ---------------------------------------------------------------------------------------------
 // The lists are VC6 std::list in the binary (5.2 uses std::deque). The port uses the std::list of the

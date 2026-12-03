@@ -27,6 +27,11 @@ void CGRequestEnterBloodCastle(LPBYTE aRecv, int iIndex)
 
 	BYTE btBridgeNumber = lpMsg->iBridgeNumber-1;
 	BYTE btInvisibleCourtItemPos = lpMsg->iItemPos;
+	// SECURITY FIX (2026-12-02): the position comes from the packet (0-255) and indexed pInventory[76].
+	if( btInvisibleCourtItemPos >= MAX_INVENTORY )
+	{
+		return;
+	}
 	INT  iITEM_LEVEL = 0;
 
 	PMSG_RESULT_MOVEBLOODCASTLE pResult;

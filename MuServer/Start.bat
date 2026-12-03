@@ -1,7 +1,17 @@
 @echo off
+rem (2026-12-02) The EMU exes are named Mu*.exe: Norton 360 blocked the original names in this folder.
 rem Starts the EMU (DataServer, JoinServer, ConnectServer) and then the GameServer.
 rem The GameServer reads its data from M:\, so the Data folder is mapped to M: first.
 cd /d "%~dp0"
+
+rem (2026-12-02) Refuse to start a second copy: it cannot open the ports and the first one keeps running.
+for %%P in (GameServer.exe ConnectServer.exe JoinServer.exe DataServer.exe) do (
+  tasklist /fi "imagename eq %%P" 2>nul | "%SystemRoot%\System32\find.exe" /i "%%P" >nul && (
+    echo %%P is already running. Run Stop.bat first.
+    pause
+    exit /b 1
+  )
+)
 
 if exist M:\ (
   echo Drive M: already exists. Run Stop.bat first, or remove it with: subst M: /d
@@ -11,11 +21,11 @@ if exist M:\ (
 subst M: "%~dp0Data"
 
 start "" /d "%~dp0EMU" "%~dp0EMU\DataServer.exe"
-timeout /t 2 /nobreak >nul
+"%SystemRoot%\System32\ping.exe" -n 3 127.0.0.1 >nul
 start "" /d "%~dp0EMU" "%~dp0EMU\JoinServer.exe"
-timeout /t 2 /nobreak >nul
+"%SystemRoot%\System32\ping.exe" -n 3 127.0.0.1 >nul
 start "" /d "%~dp0EMU" "%~dp0EMU\ConnectServer.exe"
-timeout /t 3 /nobreak >nul
+"%SystemRoot%\System32\ping.exe" -n 4 127.0.0.1 >nul
 
 rem Arguments: JoinServer IP and port, DataServer IP and port, GameServer port.
 if not exist "%~dp0GameServer\log" mkdir "%~dp0GameServer\log"

@@ -19,6 +19,11 @@ bool SQLSyntexCheck(char* SQLString, bool bAllowSpace)
 {
 	bool bReturn = false;
 	// ----
+	if(SQLString == NULL)	// SECURITY FIX (2026-12-02)
+	{
+		return false;
+	}
+	// ----
 	char* temp = strchr(SQLString, 39);  // '
 	// ----
 	if(temp==0)
@@ -41,55 +46,15 @@ bool SQLSyntexCheck(char* SQLString, bool bAllowSpace)
 
 bool SQLSyntexCheckConvert(char* SQLString)
 {
-	bool bReturn = true;
-	// ----
-	char tempSQL[256]	= {0};
-	// ----
-	char* temp			= NULL;
-	char* temp2			= NULL;
-	// ----
-	int lOfs			=0;
-	int tOfs			=0;
-	int sOfs			=0;
-	// ----
-	temp2				= SQLString;
-	// ----
-	if(SQLString==0)
+	// SECURITY FIX (2026-12-02): this doubled each quote into a 256-byte stack buffer with no limit and then
+	// copied the longer result back over the caller's string (two overflows). Nothing calls it any more: all
+	// queries go through CDataBase::ExecFormat / SqlQ, which escape quotes safely. It now only reports whether
+	// the string is safe as it is (no quote) and never writes.
+	if(SQLString == NULL)
 	{
-		bReturn = false;
+		return false;
 	}
-	while (true)
-	{
-		temp = strchr(temp2, 39);
-		// ----
-		if(temp != 0 )
-		{
-			if(temp - temp2 != 0)
-			{
-				memcpy(&tempSQL[tOfs], temp2, temp-temp2);
-			}
-			lOfs			= temp - (temp2 + sOfs);
-			tOfs			+= lOfs;
-			temp2			+= lOfs;
-			// ----
-			tempSQL[tOfs]	=0;
-			// ----
-			tOfs			+= 2;
-			temp2			++;
-			// ----
-			strcat(tempSQL, "''");
-		}
-		else
-		{
-			strcpy(&tempSQL[tOfs], temp2);
-			// ----
-			break;
-		}
-	}
-	// ----
-	strcpy(SQLString, tempSQL);
-	// ----
-	return bReturn;
+	return (strchr(SQLString, 39) == NULL);
 }
 //-------------------------------------------------------------------------------------------------------------------------------------------
 

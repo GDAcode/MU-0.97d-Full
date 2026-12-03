@@ -387,7 +387,7 @@ void CDevilSquareGround::SendScore()
 		gObjLevelUp((*Itor), m_DevilSquareScoreInfoTOP10.Score[0].BonusExp);
 
 		(*Itor)->m_nEventMoney = m_DevilSquareScoreInfoTOP10.Score[0].BonusZen;
-		(*Itor)->Money += (*Itor)->m_nEventMoney;
+		(*Itor)->Money = gObjMoneyAddCapped((*Itor)->Money, (*Itor)->m_nEventMoney);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 
 		// 돈을 보내고,
 		GCMoneySend((*Itor)->m_Index, (*Itor)->Money);

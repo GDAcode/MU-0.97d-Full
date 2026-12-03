@@ -101,21 +101,43 @@ bool InitIOCP()
 	// ----
 	g_Log.LogAdd(g_Colors.Black(), "[GEntryPoint][InitIOCP] :: Initialized IOCP system connection.");
 	// ----
+	// SECURITY FIX (2026-12-02): every port of this process (DataServer, Ranking, Event, ExDB) is internal and
+	// only the GameServer talks to it, so it listens on 127.0.0.1 unless <DataServer><BindIp> says otherwise
+	// (use the LAN address of this machine when the GameServer runs on another one, never 0.0.0.0 on the internet).
+	char szBindIp[16] = "127.0.0.1";
+	// ----
 	if(xmlConfig.EnterNode("DataServer") == true)
 	{
 		int PortCount	= xmlConfig.GetInt("PortCount");
 		int PortStart	= xmlConfig.GetInt("PortStart");
 		// ----
+		const char * szCfgBindIp = xmlConfig.GetStr("BindIp");
+		// ----
+		if(szCfgBindIp != NULL && szCfgBindIp[0] != 0)
+		{
+			memset(szBindIp, 0, sizeof(szBindIp));
+			strncpy(szBindIp, szCfgBindIp, sizeof(szBindIp) - 1);
+		}
+		// ----
+		g_Log.LogAdd(g_Colors.Black(), "[GEntryPoint][InitIOCP] :: Internal ports listen on %s.", szBindIp);
+		// ----
 		CDSManager * g_DSManager = new CDSManager[PortCount];
+		// ----
+		bReturn = true;
 		// ----
 		for(int i = 0 ; i != PortCount; i++)
 		{
 			sprintf(szTemp, "DS_IOCP_%d", i+1);
 			// ----
-			g_DSManager[i].setPort( (i * 2) + PortStart);			
+			g_DSManager[i].setPort( (i * 2) + PortStart);
 			g_DSManager[i].setName(szTemp);
+			g_DSManager[i].setBindIp(szBindIp);
 			// ----
-			bReturn = g_DSManager[i].Initialize(xmlConfig.GetInt("ThreadsCount"));
+			// SECURITY FIX (2026-12-02): every port must open; before, only the last one's result was kept.
+			if(g_DSManager[i].Initialize(xmlConfig.GetInt("ThreadsCount")) == false)
+			{
+				bReturn = false;
+			}
 		}
 		// ----
 		xmlConfig.LeaveNode();
@@ -128,6 +150,7 @@ bool InitIOCP()
 		strcpy(szTemp, "RS_IOCP");
 		// ----
 		g_RSManager.setName(szTemp);
+		g_RSManager.setBindIp(szBindIp);	// SECURITY FIX (2026-12-02)
 		g_RSManager.setPort(xmlConfig.GetInt("Port"));
 		// ----
 		bReturn = g_RSManager.Initialize(xmlConfig.GetInt("ThreadsCount"));
@@ -144,6 +167,7 @@ bool InitIOCP()
 		strcpy(szTemp, "ES_IOCP");
 		// ----
 		g_ESManager.setName(szTemp);
+		g_ESManager.setBindIp(szBindIp);	// SECURITY FIX (2026-12-02)
 		g_ESManager.setPort(xmlConfig.GetInt("Port"));
 		// ----
 		bReturn = g_ESManager.Initialize(xmlConfig.GetInt("ThreadsCount"));
@@ -163,6 +187,7 @@ bool InitIOCP()
 		strcpy(szTemp, "EX_IOCP");
 		// ----
 		g_EXManager.setName(szTemp);
+		g_EXManager.setBindIp(szBindIp);	// SECURITY FIX (2026-12-02)
 		g_EXManager.setPort(xmlConfig.GetInt("Port"));
 		// ----
 		bReturn = g_EXManager.Initialize(xmlConfig.GetInt("ThreadsCount"));

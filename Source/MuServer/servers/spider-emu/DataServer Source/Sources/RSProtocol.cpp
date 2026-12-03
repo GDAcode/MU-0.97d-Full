@@ -26,6 +26,13 @@ void RSProtocolCore(int aIndex, BYTE HeadCode, LPBYTE aRecv, int iSize)
 		}
 		break;
 
+		case 0x03:
+		{
+			// Keep-alive of the GameServer (CDevilSquare::SendLiveCall, C1 03 03, every ~65 s): nothing to do.
+			// The original RankingServer also ignored it; without this case it fell into "unknown packet".
+		}
+		break;
+
 		default:
 #ifdef DEBUG
 			g_Log.LogAdd(g_Colors.Red(), "[RS_ProtocolCore] :: unknown packet Head(%02X) Size(%d)", HeadCode, iSize);

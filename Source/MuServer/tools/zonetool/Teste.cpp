@@ -26,8 +26,33 @@ std::wstring Agora()
 	SYSTEMTIME t;
 	GetLocalTime(&t);
 	wchar_t b[64];
-	swprintf_s(b, L"%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+	swprintf_s(b, L"%04d%02d%02d-%02d%02d%02d-%03d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
 	return b;
+}
+
+// Backup folder of one run (like ZoneTool.cpp PastaBackupNova): with -2, -3... if it already exists.
+std::wstring PastaBackup(const std::wstring& sufixo)
+{
+	CreateDirectoryW((Pasta() + L"\\backup").c_str(), nullptr);
+	const std::wstring base = Pasta() + L"\\backup\\" + Agora() + sufixo;
+	std::wstring p = base;
+	for (int n = 2; GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; ++n)
+		p = base + L"-" + std::to_wstring(n);
+	return p;
+}
+
+bool LeTudo(const std::wstring& c, std::string& d)
+{
+	FILE* x = nullptr;
+	if (_wfopen_s(&x, c.c_str(), L"rb") || !x)
+		return false;
+	d.clear();
+	char buf[65536];
+	size_t n;
+	while ((n = fread(buf, 1, sizeof(buf), x)) > 0)
+		d.append(buf, n);
+	fclose(x);
+	return true;
 }
 
 struct Log
@@ -112,8 +137,7 @@ bool IdaEVolta(const std::wstring& sv, const std::wstring& cl, Log& log)
 		}
 	}
 	log(L"== 2. gravar tudo (forçado) e comparar de novo");
-	const std::wstring bk = Pasta() + L"\\backup\\" + Agora() + L"-idaevolta";
-	CreateDirectoryW((Pasta() + L"\\backup").c_str(), nullptr);
+	const std::wstring bk = PastaBackup(L"-idaevolta");
 	for (auto& d : docs)
 		for (dados::Fonte* f : d->Todas())
 		{
@@ -131,15 +155,9 @@ bool IdaEVolta(const std::wstring& sv, const std::wstring& cl, Log& log)
 			}
 			for (size_t i = 0; i < f->caminhos.size() && i < m.size(); ++i)
 			{
-				FILE* x = nullptr;
-				if (_wfopen_s(&x, f->caminhos[i].c_str(), L"rb") || !x)
-					continue;
 				std::string dd;
-				char buf[65536];
-				size_t n;
-				while ((n = fread(buf, 1, sizeof(buf), x)) > 0)
-					dd.append(buf, n);
-				fclose(x);
+				if (!LeTudo(f->caminhos[i], dd))
+					continue;
 				const bool igual = dd == m[i];
 				ok = ok && igual;
 				log((igual ? L"OK    gravado " : L"FALHA gravado ") + f->caminhos[i]);
@@ -149,6 +167,78 @@ bool IdaEVolta(const std::wstring& sv, const std::wstring& cl, Log& log)
 	return ok;
 }
 
+// Writes everything that changed, like the screen (Salva): with a validation error nothing is written. After
+// writing, rereads each file from disk and compares it with what was assembled (bytes), and opens it again with
+// the reader of the side (it has to load with the same entries).
+bool GravaTudo(std::vector<std::unique_ptr<dados::Doc>>& docs, Log& log)
+{
+	bool valido = true;
+	for (auto& d : docs)
+		for (auto& e : d->Valida())
+		{
+			log(L"VALIDA " + d->id + L": " + e);
+			valido = false;
+		}
+	if (!valido)
+	{
+		log(L"FALHA validação: nada foi gravado");
+		return false;
+	}
+	bool ok = true;
+	const std::wstring bk = PastaBackup(L"-script");
+	for (auto& d : docs)
+	{
+		for (dados::Fonte* fo : d->Todas())
+		{
+			const auto m = fo->Monta();
+			const bool mudou = fo->Mudou();
+			std::vector<std::wstring> grav;
+			std::wstring erro;
+			if (!dados::Grava(*fo, bk, grav, erro))
+			{
+				log(L"FALHA gravar " + fo->nome + L": " + erro);
+				ok = false;
+				continue;
+			}
+			for (auto& g : grav)
+				log(L"gravado " + g);
+			if (!mudou)
+				continue;
+			for (size_t i = 0; i < fo->caminhos.size() && i < m.size(); ++i)
+			{
+				std::string dd;
+				if (!LeTudo(fo->caminhos[i], dd))
+				{
+					if (fo->Existia(i))
+					{
+						log(L"FALHA reler " + fo->caminhos[i]);
+						ok = false;
+					}
+					continue;
+				}
+				const bool igual = dd == m[i];
+				ok = ok && igual;
+				log((igual ? L"OK    relido " : L"FALHA relido (difere do montado) ") + fo->caminhos[i]);
+			}
+			const bool cliente = fo == d->c.get();
+			auto& fab = cliente ? d->fabC : d->fabS;
+			if (fab && fo->caminhos.size() == 1)
+			{
+				std::unique_ptr<dados::Fonte> outra = fab(fo->caminhos[0]);
+				const bool igual = outra && outra->carregado && outra->Chaves() == fo->Chaves() && outra->Monta() == fo->Monta();
+				ok = ok && igual;
+				log((igual ? L"OK    reaberto " : L"FALHA reaberto (entradas diferentes) ") + fo->caminhos[0]
+					+ (outra && !outra->carregado ? L" (" + outra->erro + L")" : L""));
+			}
+		}
+		d->Monta();
+	}
+	return ok;
+}
+
+// Commands (tab-separated): set / setc / sets doc key column value, dup doc model new, copia doc key sc|cs,
+// apaga doc key, desfaz doc, arquivo doc name, item doc after group index, troca doc a b, confere doc key
+// column value (what the cell shows), grava (writes now, as Ctrl+S). "!" before the command: it has to fail.
 bool Script(const std::wstring& sv, const std::wstring& cl, const std::wstring& arq, Log& log)
 {
 	auto docs = dados::CriaDocs(sv, cl, 1252);
@@ -173,7 +263,19 @@ bool Script(const std::wstring& sv, const std::wstring& cl, const std::wstring& 
 			l.pop_back();
 		if (l.empty() || l[0] == L'#')
 			continue;
-		auto c = Divide(l, L'\t');
+		const bool falhar = l[0] == L'!';
+		const std::wstring cmd = falhar ? l.substr(1) : l;
+		auto c = Divide(cmd, L'\t');
+		std::wstring erro;
+		bool r = false;
+		if (c[0] == L"grava")
+		{
+			r = GravaTudo(docs, log);
+			const bool certo = r != falhar;
+			log((certo ? L"OK    " : L"FALHA ") + l);
+			ok = ok && certo;
+			continue;
+		}
 		dados::Doc* d = c.size() > 1 ? Acha(docs, c[1]) : nullptr;
 		if (!d)
 		{
@@ -181,12 +283,17 @@ bool Script(const std::wstring& sv, const std::wstring& cl, const std::wstring& 
 			ok = false;
 			continue;
 		}
-		std::wstring erro;
-		bool r = false;
 		if ((c[0] == L"set" || c[0] == L"setc" || c[0] == L"sets") && c.size() >= 5)
 		{
 			const int k = _wtoi(c[2].c_str()), col = Coluna(d, c[3]);
 			r = c[0] == L"set" ? d->Define(k, col, c[4], erro) : d->DefineLado(k, col, c[0] == L"setc", c[4], erro);
+		}
+		else if (c[0] == L"confere" && c.size() >= 5)
+		{
+			const std::wstring v = d->Valor(_wtoi(c[2].c_str()), Coluna(d, c[3]));
+			r = v == c[4];
+			if (!r)
+				erro = L"a célula mostra \"" + v + L"\"";
 		}
 		else if (c[0] == L"dup" && c.size() >= 4)
 			r = d->Duplica(_wtoi(c[2].c_str()), _wtoi(c[3].c_str()), erro);
@@ -220,31 +327,15 @@ bool Script(const std::wstring& sv, const std::wstring& cl, const std::wstring& 
 		}
 		else if (c[0] == L"troca" && c.size() >= 4)
 			r = d->Troca(_wtoi(c[2].c_str()), _wtoi(c[3].c_str()), erro);
-		log((r ? L"OK    " : L"FALHA ") + l + (erro.empty() ? L"" : L"  -> " + erro));
-		ok = ok && r;
+		const bool certo = r != falhar;
+		log((certo ? L"OK    " : L"FALHA ") + l + (erro.empty() ? L"" : L"  -> " + erro));
+		ok = ok && certo;
 	}
-	const std::wstring bk = Pasta() + L"\\backup\\" + Agora() + L"-script";
-	CreateDirectoryW((Pasta() + L"\\backup").c_str(), nullptr);
-	for (auto& d : docs)
-	{
-		for (auto& e : d->Valida())
-		{
-			log(L"VALIDA " + d->id + L": " + e);
-			ok = false;
-		}
-		for (dados::Fonte* fo : d->Todas())
-		{
-			std::vector<std::wstring> grav;
-			std::wstring erro;
-			if (!dados::Grava(*fo, bk, grav, erro))
-			{
-				log(L"FALHA gravar " + fo->nome + L": " + erro);
-				ok = false;
-			}
-			for (auto& g : grav)
-				log(L"gravado " + g);
-		}
-	}
+	// With a failed command or a validation error nothing is written (exit code 1).
+	if (!ok)
+		log(L"FALHA comando: nada foi gravado");
+	else
+		ok = GravaTudo(docs, log);
 	log(ok ? L"RESULTADO: OK" : L"RESULTADO: FALHA");
 	return ok;
 }

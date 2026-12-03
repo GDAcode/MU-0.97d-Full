@@ -16,6 +16,11 @@
 //       arquivo <screen> <name>                    (shops and bags: picks the file, e.g. shop2.txt)
 //       item  <screen> <after> <group> <index>     (shops and bags: new item after the key; -1 at the end)
 //       troca <screen> <key> <key>                 (shops and bags: swaps two rows)
+//       confere <screen> <key> <column> <value>    (what the cell shows has to be the value)
+//       grava                                      (writes now, as Ctrl+S: validation, write, reread)
+//     "!" before a command: it has to fail (e.g. "!desfaz<TAB>gates" right after a "grava"). With a failed
+//     command or a validation error nothing is written at the end (exit code 1). Each file written is reread
+//     from disk and compared with what was assembled, and opened again with the reader of its side.
 //     The key is the internal one (items: group*32+index; shops and bags: the order of the row in the
 //     open file, starting at 0).
 

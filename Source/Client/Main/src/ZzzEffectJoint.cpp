@@ -1763,7 +1763,7 @@ L_0046f384:
     if (i < o->MaxTails) goto L_0046efaf;
     goto L_0046f661;
 
-L_0046f49e:                                             // did not get close, SubType != 6, 7, 9
+L_0046f49e:                                             // got close (Velocity * 1.5 > Distance), SubType != 3, 6, 7, 9
     if (*(DWORD*)&o->Scale != 0x42480000) goto L_0046f661;     // Scale == 50.0f compared as DWORD
     CreateParticle(BITMAP_ENERGY, o->Position, o->Angle, o->Light, 0, 1.0f, NULL);
     if (rand() % 8 == 0)

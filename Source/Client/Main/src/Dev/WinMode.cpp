@@ -42,12 +42,12 @@
 // 0x055C4BC0/C4, FontHeight 0x082773E8, g_hWnd 0x055C5054, g_hDC 0x055C505C, g_hRC 0x055C5060,
 // GlobalText[4] 0x0822953C (text of the OpenGL error MessageBox).
 // Binary functions it calls: KillGLWindowEx 0x004122B0, ResetViewportAndProjection 0x0050D2D0
-// (not yet ported).
+// (ZzzOpenglUtil.cpp).
 //
 // Left out here, on purpose:
 //   - the DLL's temporary diagnostics (WINMODE_CLOSE_DIAG, WINMODE_KILLGL_DIAG);
-//   - the icon embedded in the DLL (IDI_SPIDERMU): the port has no .rc; only the lookup of ID 101 in the
-//     executable itself remains, which fails while there is no resource, and then IDI_APPLICATION is used;
+//   - the icon embedded in the DLL (IDI_SPIDERMU): only the lookup of ID 101 in the executable itself
+//     remains - main97d.rc puts the original icon group there (src/main.ico); without it, IDI_APPLICATION;
 //   - of the resolution, the initialization and, at the end of the file, the resolution list and the in-game switch
 //     through the options menu (ResolutionChangeState, ResolutionReloadFonts, ResolutionSave,
 //     ResolutionSetFontHeight; caller lives in SpdMu97x, SPD_OPTIONS_MENU). The
@@ -208,7 +208,7 @@ static void WinModeRestoreFromMinimized(void)
 
     ResetViewportAndProjection();
 
-    g_ErrorReport.Write("> [DEV_WINDOW_MODE] volta do minimizado: wglMakeCurrent=%d, viewport refeito (%dx%d).\r\n",
+    g_ErrorReport.Write("> [DEV_WINDOW_MODE] back from minimized: wglMakeCurrent=%d, viewport redone (%dx%d).\r\n",
         (int)bCurrent, WindowWidth, WindowHeight);
 }
 
@@ -308,7 +308,7 @@ BOOL WinModeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT* 
     case WM_NPROTECT_EXIT_TWO:
         // The original sends SendHackingChecked(4, 0), turns on WINDOWMINIMIZED_TIMER and opens the GameGuard
         // warning: it is the message that ends the game on minimizing or losing focus.
-        g_ErrorReport.Write("> [DEV_WINDOW_MODE] WM_NPROTECT_EXIT_TWO (0x%04X) engolido.\r\n", msg);
+        g_ErrorReport.Write("> [DEV_WINDOW_MODE] WM_NPROTECT_EXIT_TWO (0x%04X) swallowed.\r\n", msg);
         *pResult = 0;
         return TRUE;
 
@@ -371,8 +371,8 @@ bool WinModeSetDisplayMode(int iWidth, int iHeight)
 }
 
 // <- WinModeLoadIcon (winmode.cpp), without the first step (the icon embedded in the DLL). Asks for the icon
-// group by ID 101 in the executable itself - where the original main.exe has it. The port has no
-// .rc yet: both calls return NULL, as in the DLL when the resource is missing.
+// group by ID 101 in the executable itself - where the original main.exe has it, and where main97d.rc
+// puts it in the port. Without the resource both calls return NULL, as in the DLL.
 static HICON WinModeLoadIcon(HINSTANCE hInstance, int cx, int cy)
 {
     // What it must not do is repeat the original's NULL, which searches among the system icons.
@@ -742,7 +742,7 @@ static void ResolutionReplaceFont(HFONT* pFont, int iHeight, int iWeight)
 
     if (hNew == NULL)
     {
-        g_ErrorReport.Write("> [DEV_WINDOW_MODE] CreateFont falhou (altura %d, peso %d).\r\n", iHeight, iWeight);
+        g_ErrorReport.Write("> [DEV_WINDOW_MODE] CreateFont failed (height %d, weight %d).\r\n", iHeight, iWeight);
         return;
     }
 
@@ -769,7 +769,7 @@ void ResolutionReloadFonts(void)
     ResolutionReplaceFont(&g_hFontBold,   iBase,     FW_BOLD);
     ResolutionReplaceFont(&g_hFontBig,    iBase * 2, FW_BOLD);
 
-    g_ErrorReport.Write("> [DEV_WINDOW_MODE] fontes recriadas: FontHeight %d (nHeight %d / %d).\r\n",
+    g_ErrorReport.Write("> [DEV_WINDOW_MODE] fonts recreated: FontHeight %d (nHeight %d / %d).\r\n",
         FontHeight, iBase, iBase * 2);
 }
 
@@ -800,6 +800,11 @@ void ResolutionChangeState(bool bWindowMode, bool bBorderless, int iIndex)
 {
     if (iIndex < 0 || iIndex >= g_iResListCount)
         iIndex = g_iResCurrent;
+
+    // The current one is -1 when the startup resolution did not fit in the full list (ResolutionIndexOf):
+    // without a valid index there is nothing to read in g_ResList.
+    if (iIndex < 0 || iIndex >= g_iResListCount)
+        return;
 
     bool bWasWindowed   = g_bWindowMode;
     bool bWasBorderless = g_bBorderless;

@@ -62,6 +62,8 @@
 //     hook; here it is the window's own WM_KEYDOWN.
 //   - needs CUSTOM_FIX_INACTIVE_WINDOW_GRAB: without it the inactive branch of the WinMain loop pulls the
 //     hidden window back.
+//   - needs DEV_WINDOW_MODE (src/Dev/Dev.h): without it the original closes the client when the window goes
+//     inactive / hidden, so hiding to the tray would close the game. Checked by #error below.
 #define CUSTOM_TRAY_MODE
 
 // Attack / spell that never lands with high agility.
@@ -71,10 +73,58 @@
 //     MagicSpeed 2184 on the wizard) the action advances ~4.6 frames per 40 ms tick, goes from below 5 straight
 //     past its end and the hero is back to idle before AttackStage sees frame 5. Holding the button, each new
 //     cast resets AttackTime to 1, so nothing comes out until the button is released. Original behavior.
-//   - the fix, in MoveCharacter (0x00448940) where the ended action goes to SetPlayerStop: if an attack / spell action
+//   - the fix, in MoveCharacter (0x00448940) where the ended action goes to SetPlayerStop: if the hero's attack / spell action
 //     (0x22..0x5B) ended with the strike still pending, AttackTime goes to 15 and the strike fires on that
-//     tick. Only for the skills of the default case of AttackStage (outside 0x2B..0x37, which time their
-//     own effects). The animation keeps the real speed.
+//     tick. Only for the skills of the default case of AttackStage (all but 0x2B, 0x2F, 0x30, 0x31, 0x34 and
+//     0x37, which have their own case and time their own effects; 0x2C..0x2E, 0x32, 0x33, 0x35 and 0x36 have
+//     no case and DO go through the default). The animation keeps the real speed.
 //   - at that speed the client sends one C1 1E every ~80 ms: the GS 0.96.40 only accepts it with
 //     IsIgnorePacketHackDetect = 0 and IsKickDetecHackCountLimit = 0 in commonserver.cfg (its floor is 200 ms).
 #define CUSTOM_FIX_ATTACK_FRAME_SKIP
+
+// Leaving the game leaves the system changed.
+//   - WinMain, before the message loop: turns on SPI_SCREENSAVERRUNNING, sets the screen saver time to 5 hours and
+//     registers Alt+Tab as a hotkey of the window. DestroyWindow (0x00413D80), which undoes the screen
+//     saver, has no caller in the binary (five NOPs at 0x0042153C where 5.2 calls it), and nobody calls
+//     UnregisterHotKey: after the game closes, the screen saver stays at 5 hours until logoff.
+//   - the fix calls DestroyWindow() after the message loop (as 5.2 does, inside a try: the release
+//     loops run after KillGLWindowEx) and UnregisterHotKey before it.
+#define CUSTOM_FIX_EXIT_CLEANUP
+
+// 100% of a CPU core with the game in the background.
+//   - WinMain message loop: with no message, the loop runs again at once. With the window inactive,
+//     minimized or in the tray (CUSTOM_TRAY_MODE) nothing is drawn, so it only spins.
+//   - the fix waits up to 10 ms for a message (MsgWaitForMultipleObjects; the socket arrives as a window
+//     message, so it still wakes at once) when the window is inactive or minimized. Side effect: the
+//     minimized counter (g_iNoMouseTime) reaches the server warning in ~10 s instead of a fraction of a second.
+#define CUSTOM_FIX_IDLE_CPU
+
+// Login with a long account overruns the stack.
+//   - SendRequestLogIn (embedded in LoginScene, 0x0051B06A..): strcpy of the account (InputTextMax[0] up to
+//     30 / 42) into a 12-byte stack buffer and into LogInID[28]; password over 11 characters tramples the
+//     account already copied.
+//   - the fix copies with a limit: the packet only carries MAX_ID_SIZE / MAX_PASSWORD_SIZE bytes anyway.
+#define CUSTOM_FIX_LOGIN_OVERFLOW
+
+// The game closes silently when started from another working folder.
+//   - OpenMainExe (0x00412490, called by WinMain at 0x0041E1DE): opens the executable by the file name
+//     taken from the command line, relative to the current folder; with another current folder CreateFile
+//     fails and WinMain returns. The name is also copied without a limit into MAX_PATH.
+//   - the fix opens the path from GetModuleFileName and logs the failure.
+#define CUSTOM_FIX_MAINEXE_PATH
+
+// Music without MuPlayer.exe.
+//   - PlayMp3 (0x00412050) runs "MuPlayer.exe <file>" and returns at once when MuPlayer.exe is missing - and
+//     it did not come with this package, so no MP3 plays (Data\Music has them).
+//   - the fix: with MuPlayer.exe missing, the track plays through the Windows MCI player (mciSendString,
+//     "mpegvideo", on a loop); StopMp3 and DestroyWindow close it. If MuPlayer.exe is there, it is used as in
+//     the original. The music option still starts off (registry MusicOnOff), as in the original.
+#define CUSTOM_MUSIC_MCI
+
+// Release of the object cloths (o->m_pCloth) without undefined behavior.
+//   - RenderCharacter / CreateCharacter create o->m_pCloth with new CPhysicsCloth[1] or new CPhysicsClothMesh[1],
+//     and DeleteCloth (0x004488A0) releases it with delete[] through a CPhysicsCloth*. For the CPhysicsClothMesh
+//     array that is undefined behavior in standard C++; MSVC works because of the vector deleting destructor.
+//   - the fix: every o->m_pCloth is created with a scalar new (there is always exactly one) and released with
+//     a scalar delete through the virtual destructor. No change in behavior.
+#define CUSTOM_FIX_CLOTH_DELETE

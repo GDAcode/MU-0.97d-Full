@@ -588,7 +588,7 @@ void CGSellRequestRecv(LPPMSG_SELLREQUEST lpMsg, int aIndex)
 	{
 		lpObj->pInventory[lpMsg->Pos].Value();
 		//gObjInventoryItemSet(aIndex, lpMsg->Pos, 0xFF);
-		lpObj->Money += lpObj->pInventory[lpMsg->Pos].m_SellMoney;
+		lpObj->Money = gObjMoneyAddCapped(lpObj->Money, lpObj->pInventory[lpMsg->Pos].m_SellMoney);	// SECURITY FIX (2026-12-02): capped, int zen used to wrap to negative
 		pResult.Result = 1;
 		pResult.Money = lpObj->Money;
 		

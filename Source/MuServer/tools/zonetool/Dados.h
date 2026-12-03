@@ -16,6 +16,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <climits>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -79,6 +80,11 @@ public:
 	virtual void Gravado() = 0;
 	// Forces "changed" on all files (round-trip test).
 	bool forcar = false;
+	// File i existed when it was loaded (shops / bags: a list file that does not exist is not created).
+	virtual bool Existia(size_t i) const { (void)i; return true; }
+	// Goes up at each write (Grava / GravaComo): the undo snapshots taken before it no longer apply
+	// (Gravado() rereads the entries and their indices change).
+	unsigned geracao = 0;
 };
 
 // ---- One screen ----
@@ -100,12 +106,15 @@ public:
 	std::wstring en, pt, es, vi;			// name in the sidebar
 	std::unique_ptr<Fonte> s, c;
 	std::vector<ColDef> cols;
-	std::vector<std::wstring> chaveEn, chavePt;	// titles of the key columns
+	std::vector<std::wstring> chaveEn, chavePt, chaveEs, chaveVi;	// titles of the key columns
 	std::function<std::wstring(int chave, int i)> chaveTexto;
+	// Keys the GS (and the client) accept: the arrays indexed by the key (gate.txt: MAX_GATE...).
+	// Duplicate refuses a key outside, and Valida does not let a file with one be written.
+	long long chaveMin = LLONG_MIN, chaveMax = LLONG_MAX;
 	std::function<int(int chave)> grupo;		// filter (items: 0..15; shops: the file); null = no filter
 	std::function<int(int modelo)> chaveLivre;	// key to duplicate (-1: cannot)
 	std::function<std::wstring(int chave)> extra;	// text of the derived column (name of the shop item), optional
-	std::wstring extraEn, extraPt;
+	std::wstring extraEn, extraPt, extraEs, extraVi;
 	bool texto = false;						// texts screen (large editor in the panel)
 	int campoTexto = -1;
 
@@ -164,8 +173,10 @@ public:
 	bool MudouLinha(int k) const;
 	// Undo: snapshot before touching the key.
 	void Guarda(int k);
+	// Undo does not cross a write: what was saved before it is discarded (the snapshots point to the
+	// entries as they were before the write).
 	bool Desfaz();
-	size_t Desfazeres() const { return pilha.size(); }
+	size_t Desfazeres() const;
 	// Checks the limits of all the changed entries and of the file. Empty: it can be written.
 	std::vector<std::wstring> Valida() const;
 	// Row copy (Ctrl+C / Ctrl+V): the values of all the editable columns.
@@ -176,8 +187,10 @@ public:
 	void Agrupa(bool inicio);
 
 private:
-	struct Passo { int chave; std::string fs, fc; int grupo = 0; };
+	// fs / fc: the snapshots; ps / pc and gs / gc: the source and its write generation when they were taken.
+	struct Passo { int chave; std::string fs, fc; int grupo = 0; const Fonte* ps = nullptr; const Fonte* pc = nullptr; unsigned gs = 0, gc = 0; };
 	std::vector<Passo> pilha;
+	bool Valido(const Passo& p) const;
 	int grupoAtual = 0, proxGrupo = 1;
 	struct Arquivo { std::unique_ptr<Fonte> f; std::vector<Passo> pilha; };
 	std::vector<Arquivo> lista;				// varios: f is null in the current one (which is in s)

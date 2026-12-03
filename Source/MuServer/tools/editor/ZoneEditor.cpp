@@ -1201,8 +1201,72 @@ std::vector<std::string> PersonagensDe(const std::string& conta)
 // Stores a blob in backup\. Returns the path (empty: failed).
 std::wstring Backup(const wchar_t* tipo, const std::string& dono, const std::vector<uint8_t>& blob)
 {
-	const std::wstring caminho = PastaBackup() + L"\\" + Agora(true) + L"-" + tipo + L"-" + NomeArquivo(dono) + L".bin";
+	// Milliseconds in the name and a suffix if it already exists: two saves in the same second
+	// must not overwrite the first backup.
+	SYSTEMTIME t;
+	GetLocalTime(&t);
+	const std::wstring base = PastaBackup() + L"\\" + Agora(true) + Fmt(L"%03d", t.wMilliseconds) + L"-" + tipo + L"-" + NomeArquivo(dono);
+	std::wstring caminho = base + L".bin";
+	for (int n = 2; GetFileAttributesW(caminho.c_str()) != INVALID_FILE_ATTRIBUTES; ++n)
+	{
+		if (n > 999)
+			return L"";
+		caminho = base + Fmt(L"-%d", n) + L".bin";
+	}
 	return GravaArquivo(caminho, blob) ? caminho : L"";
+}
+
+// Backup of the blob column (first column of sql, one ? = chave) before deleting.
+// false: could not read or write the backup (the caller must not delete anything).
+bool BackupColuna(const wchar_t* sql, const wchar_t* tipo, const std::string& chave)
+{
+	banco::Consulta q(g_db);
+	q.Texto(chave);
+	if (!q.Executa(sql))
+	{
+		LogErroBanco(tipo);
+		return false;
+	}
+	if (!q.Proxima())
+		return true;
+	bool nulo = true;
+	const std::vector<uint8_t> b = q.LeBinario(1, &nulo);
+	if (nulo)
+		return true;
+	const std::wstring arq = Backup(tipo, chave, b);
+	if (arq.empty())
+	{
+		Log(ZUI_LOG_ERROR, Fmt(Tr(L"Could not write the backup of %s (%s) next to the exe.", L"Não deu para gravar o backup de %s (%s) ao lado do exe.",
+			L"No se pudo grabar la copia de %s (%s) junto al exe.", L"Không ghi được bản sao lưu %s (%s) cạnh exe."), DeAnsi(chave).c_str(), tipo), true);
+		return false;
+	}
+	Log(ZUI_LOG_NORMAL, L"Backup: " + arq, true);
+	return true;
+}
+
+// Opens a transaction. false: could not (logged; nothing was done).
+bool IniciaTransacao()
+{
+	if (g_db.Inicia())
+		return true;
+	LogErroBanco(L"BEGIN TRANSACTION");
+	g_db.Fim(false);
+	return false;
+}
+
+// Closes the transaction: commit if ok, otherwise rollback. Returns true only if it was committed.
+bool FimTransacao(bool ok)
+{
+	if (!ok)
+	{
+		if (!g_db.Fim(false))
+			LogErroBanco(L"ROLLBACK");
+		return false;
+	}
+	if (g_db.Fim(true))
+		return true;
+	LogErroBanco(L"COMMIT");
+	return false;
 }
 
 // Guild the character is master of (empty: none).
@@ -1285,31 +1349,22 @@ void ApagaConta()
 			return;
 		}
 	}
-	// Backups
+	// Backups: if any fails, nothing is deleted.
+	bool backupOk = true;
 	for (const std::string& p : pers)
+		backupOk = backupOk && BackupColuna(L"SELECT Inventory FROM Character WHERE Name = ?", L"inv", p);
+	backupOk = backupOk && (!g_db.TabelaExiste(L"warehouse") || BackupColuna(L"SELECT Items FROM warehouse WHERE AccountID = ?", L"bau", c.atual.id));
+	if (!backupOk)
 	{
-		banco::Consulta q(g_db);
-		q.Texto(p);
-		bool nulo = true;
-		if (q.Executa(L"SELECT Inventory FROM Character WHERE Name = ?") && q.Proxima())
-		{
-			const std::vector<uint8_t> b = q.LeBinario(1, &nulo);
-			if (!nulo)
-				Log(ZUI_LOG_NORMAL, L"Backup: " + Backup(L"inv", p, b), true);
-		}
+		Aviso(Tr(L"Delete account", L"Apagar conta", L"Borrar cuenta", L"Xóa tài khoản"),
+			Tr(L"The backup failed: nothing was deleted.", L"O backup falhou: nada foi apagado.", L"La copia falló: no se borró nada.", L"Sao lưu thất bại: không xóa gì."));
+		return;
 	}
+	if (!IniciaTransacao())
 	{
-		banco::Consulta q(g_db);
-		q.Texto(c.atual.id);
-		bool nulo = true;
-		if (q.Executa(L"SELECT Items FROM warehouse WHERE AccountID = ?") && q.Proxima())
-		{
-			const std::vector<uint8_t> b = q.LeBinario(1, &nulo);
-			if (!nulo)
-				Log(ZUI_LOG_NORMAL, L"Backup: " + Backup(L"bau", c.atual.id, b), true);
-		}
+		Log(ZUI_LOG_ERROR, Tr(L"Account not deleted.", L"Conta não apagada.", L"Cuenta no borrada.", L"Chưa xóa tài khoản."), true);
+		return;
 	}
-	g_db.Inicia();
 	bool ok = true;
 	for (const std::string& p : pers)
 		ok = ok && ApagaLinhasPersonagem(p);
@@ -1332,8 +1387,7 @@ void ApagaConta()
 		if (!ok)
 			LogErroBanco(t.tabela);
 	}
-	g_db.Fim(ok);
-	if (!ok)
+	if (!FimTransacao(ok))
 	{
 		Log(ZUI_LOG_ERROR, Tr(L"Account not deleted (rolled back).", L"Conta não apagada (desfeito).", L"Cuenta no borrada (deshecho).", L"Chưa xóa tài khoản (đã hoàn tác)."), true);
 		return;
@@ -1657,6 +1711,24 @@ void CarregaPersonagem(const std::string& nome)
 	MostraPersonagem();
 }
 
+// The zen of a character is on two screens (Characters and Inventory). After one saves it, the
+// other takes the new value as its original; the field only changes if the user had not edited it.
+void SincronizaZen(bool mesmo, HWND campo, long long& original, long long novo)
+{
+	if (!mesmo || original == novo)
+		return;
+	bool ok = false;
+	const long long noCampo = ui::Numero(campo, &ok);
+	if (ok && noCampo == original)
+	{
+		const bool antes = g_carregando;
+		g_carregando = true;
+		ui::Texto(campo, Num(novo));
+		g_carregando = antes;
+	}
+	original = novo;
+}
+
 bool SalvaPersonagem()
 {
 	TelaPersonagens& p = g_p;
@@ -1707,11 +1779,14 @@ bool SalvaPersonagem()
 			: Tr(L"Could not read MEMB_STAT: nothing was saved.", L"Não deu para ler o MEMB_STAT: nada foi gravado.", L"No se pudo leer MEMB_STAT: no se guardó nada.", L"Không đọc được MEMB_STAT: chưa lưu gì."));
 		return false;
 	}
+	// Money is also edited on the Inventory screen: only written if it was changed here, otherwise
+	// the value read when the character was loaded would undo the other screen's save.
+	const bool mudouZen = n.zen != p.atual.zen;
 	banco::Consulta q(g_db);
-	q.Int(n.nivel).Int(n.pontos).Int(n.classe).Int(n.exp).Int(n.forca).Int(n.agi).Int(n.vit).Int(n.ene).Int(n.zen)
+	q.Int(n.nivel).Int(n.pontos).Int(n.classe).Int(n.exp).Int(n.forca).Int(n.agi).Int(n.vit).Int(n.ene).Int(mudouZen ? 1 : 0).Int(n.zen)
 		.Int(n.mapa).Int(n.x).Int(n.y).Int(n.pkNivel).Int(n.pkCont).Int(n.pkTempo).Int(n.ctl).Texto(n.nome).Texto(n.conta);
 	if (!q.Executa(L"UPDATE Character SET cLevel = ?, LevelUpPoint = ?, Class = ?, Experience = ?, Strength = ?, Dexterity = ?, "
-		L"Vitality = ?, Energy = ?, Money = ?, MapNumber = ?, MapPosX = ?, MapPosY = ?, PkLevel = ?, PkCount = ?, PkTime = ?, CtlCode = ? "
+		L"Vitality = ?, Energy = ?, Money = CASE WHEN ? = 1 THEN ? ELSE Money END, MapNumber = ?, MapPosX = ?, MapPosY = ?, PkLevel = ?, PkCount = ?, PkTime = ?, CtlCode = ? "
 		L"WHERE Name = ? AND AccountID = ?") || q.Afetadas() != 1)
 	{
 		LogErroBanco(L"UPDATE Character");
@@ -1744,6 +1819,8 @@ bool SalvaPersonagem()
 		DeAnsi(n.conta).c_str(), DeAnsi(n.nome).c_str(), m.empty() ? Tr(L" no change", L" nada mudou", L" sin cambios", L" không đổi") : m.c_str()), true);
 	p.pendente = false;
 	CarregaPersonagem(n.nome);
+	if (mudouZen)
+		SincronizaZen(g_inv.carregado && !g_inv.bau && g_inv.dono == n.nome, g_inv.eZen, g_inv.zenOriginal, n.zen);
 	ListaPersonagens();
 	AtualizaBarra();
 	return true;
@@ -1813,18 +1890,17 @@ void ApagaPersonagem()
 				wNome.c_str(), DeAnsi(g).c_str()));
 		return;
 	}
+	if (!BackupColuna(L"SELECT Inventory FROM Character WHERE Name = ?", L"inv", c.nome))
 	{
-		banco::Consulta q(g_db);
-		q.Texto(c.nome);
-		bool nulo = true;
-		if (q.Executa(L"SELECT Inventory FROM Character WHERE Name = ?") && q.Proxima())
-		{
-			const std::vector<uint8_t> b = q.LeBinario(1, &nulo);
-			if (!nulo)
-				Log(ZUI_LOG_NORMAL, L"Backup: " + Backup(L"inv", c.nome, b), true);
-		}
+		Aviso(Tr(L"Delete character", L"Apagar personagem", L"Borrar personaje", L"Xóa nhân vật"),
+			Tr(L"The backup failed: nothing was deleted.", L"O backup falhou: nada foi apagado.", L"La copia falló: no se borró nada.", L"Sao lưu thất bại: không xóa gì."));
+		return;
 	}
-	g_db.Inicia();
+	if (!IniciaTransacao())
+	{
+		Log(ZUI_LOG_ERROR, Tr(L"Character not deleted.", L"Personagem não apagado.", L"Personaje no borrado.", L"Chưa xóa nhân vật."), true);
+		return;
+	}
 	bool ok = ApagaLinhasPersonagem(c.nome);
 	if (ok && g_db.TabelaExiste(L"AccountCharacter"))
 	{
@@ -1839,8 +1915,7 @@ void ApagaPersonagem()
 		if (!ok)
 			LogErroBanco(L"AccountCharacter");
 	}
-	g_db.Fim(ok);
-	if (!ok)
+	if (!FimTransacao(ok))
 	{
 		Log(ZUI_LOG_ERROR, Tr(L"Character not deleted (rolled back).", L"Personagem não apagado (desfeito).", L"Personaje no borrado (deshecho).", L"Chưa xóa nhân vật (đã hoàn tác)."), true);
 		return;
@@ -2486,6 +2561,19 @@ bool SalvaItens(EditorItens& e)
 	const std::vector<uint8_t> blob = e.dados.Blob();
 	if (blob.size() != (size_t)(e.bau ? itens::kBlobBau : itens::kBlobInventario))
 		return false;
+	// Without item(Kor).txt every item is 1x1 and overlaps cannot be checked: only saves if the
+	// items are the ones read (the zen/password may still be changed).
+	itens::Grade vazia;
+	vazia.Limpa(e.bau);
+	if (!g_cat.Carregado() && blob != (e.originalNulo ? vazia.Blob() : e.original))
+	{
+		Aviso(oque, std::wstring(Tr(L"item(Kor).txt not found: without the item sizes the editor cannot check for overlapping items.",
+			L"item(Kor).txt não achado: sem os tamanhos dos itens o editor não consegue conferir itens sobrepostos.",
+			L"item(Kor).txt no encontrado: sin los tamaños de los objetos el editor no puede comprobar objetos superpuestos.",
+			L"Không thấy item(Kor).txt: không có kích thước vật phẩm nên không kiểm tra được vật phẩm chồng nhau.")) + L"\n" +
+			Tr(L"Nothing was saved.", L"Nada foi gravado.", L"No se guardó nada.", L"Chưa lưu gì."));
+		return false;
+	}
 	long long zen, senha = 0;
 	if (!LeNumero(e.eZen, L"Zen", 0, e.bau ? kZenBauMax : INT_MAX, zen))
 		return false;
@@ -2505,10 +2593,11 @@ bool SalvaItens(EditorItens& e)
 	// What is in the database now (the GameServer may have saved after the editor read).
 	std::vector<uint8_t> agora;
 	bool agoraNulo = true, existe = false;
+	long long zenAgora = 0;
 	{
 		banco::Consulta q(g_db);
 		q.Texto(e.dono);
-		if (!(e.bau ? q.Executa(L"SELECT Items FROM warehouse WHERE AccountID = ?") : q.Executa(L"SELECT Inventory FROM Character WHERE Name = ?")))
+		if (!(e.bau ? q.Executa(L"SELECT Items, Money FROM warehouse WHERE AccountID = ?") : q.Executa(L"SELECT Inventory, Money FROM Character WHERE Name = ?")))
 		{
 			LogErroBanco(oque);
 			return false;
@@ -2517,11 +2606,15 @@ bool SalvaItens(EditorItens& e)
 		{
 			existe = true;
 			agora = q.LeBinario(1, &agoraNulo);
+			zenAgora = q.LeInt(2);
 		}
 	}
 	if (!e.bau && !existe)
 		return false;
-	if (existe != e.linhaExiste || agoraNulo != e.originalNulo || agora != e.original)
+	// Money is only written if it was changed on this screen (it is also edited on the Characters
+	// screen, and the GameServer changes it); otherwise the one in the database stays.
+	const bool mudouZen = zen != e.zenOriginal;
+	if (existe != e.linhaExiste || agoraNulo != e.originalNulo || agora != e.original || (mudouZen && existe && zenAgora != e.zenOriginal))
 	{
 		const int r = Pergunta(oque, Tr(L"The database changed since the editor read it (the GameServer may have saved). Overwrite with the editor's version? The current one goes to backup\\.",
 			L"O banco mudou depois que o editor leu (o GameServer pode ter gravado). Gravar a versão do editor por cima? A atual vai para backup\\.",
@@ -2547,8 +2640,8 @@ bool SalvaItens(EditorItens& e)
 		banco::Consulta q(g_db);
 		if (e.bau && existe)
 		{
-			q.Binario(blob).Int(zen).Int(senha).Texto(e.dono);
-			ok = q.Executa(L"UPDATE warehouse SET Items = ?, Money = ?, pw = ?, DbVersion = 1 WHERE AccountID = ?") && q.Afetadas() == 1;
+			q.Binario(blob).Int(mudouZen ? 1 : 0).Int(zen).Int(senha).Texto(e.dono);
+			ok = q.Executa(L"UPDATE warehouse SET Items = ?, Money = CASE WHEN ? = 1 THEN ? ELSE Money END, pw = ?, DbVersion = 1 WHERE AccountID = ?") && q.Afetadas() == 1;
 		}
 		else if (e.bau)
 		{
@@ -2557,8 +2650,8 @@ bool SalvaItens(EditorItens& e)
 		}
 		else
 		{
-			q.Binario(blob).Int(zen).Texto(e.dono).Texto(e.conta);
-			ok = q.Executa(L"UPDATE Character SET Inventory = ?, Money = ? WHERE Name = ? AND AccountID = ?") && q.Afetadas() == 1;
+			q.Binario(blob).Int(mudouZen ? 1 : 0).Int(zen).Texto(e.dono).Texto(e.conta);
+			ok = q.Executa(L"UPDATE Character SET Inventory = ?, Money = CASE WHEN ? = 1 THEN ? ELSE Money END WHERE Name = ? AND AccountID = ?") && q.Afetadas() == 1;
 		}
 		if (!ok)
 		{
@@ -2580,7 +2673,7 @@ bool SalvaItens(EditorItens& e)
 	else
 		antes.Limpa(e.bau);
 	std::wstring msg = Fmt(L"%s %s/%s:", oque, DeAnsi(e.conta).c_str(), DeAnsi(e.dono).c_str()) + Diferencas(antes, e.dados);
-	if (zen != e.zenOriginal)
+	if (mudouZen)
 		msg += Fmt(L" Money %lld→%lld", e.zenOriginal, zen);
 	if (e.bau && senha != e.senhaOriginal)
 		msg += Tr(L" password changed", L" senha trocada", L" contraseña cambiada", L" đổi mật khẩu");
@@ -2594,7 +2687,17 @@ bool SalvaItens(EditorItens& e)
 	e.original = blob;
 	e.originalNulo = false;
 	e.linhaExiste = true;
-	e.zenOriginal = zen;
+	// What is in Money now: the edited one, or the database's (kept) if the field was not touched.
+	const long long zenFinal = (mudouZen || !existe) ? zen : zenAgora;
+	if (zenFinal != zen)
+	{
+		g_carregando = true;
+		ui::Texto(e.eZen, Num(zenFinal));
+		g_carregando = false;
+	}
+	e.zenOriginal = zenFinal;
+	if (!e.bau)
+		SincronizaZen(g_p.carregado && g_p.atual.nome == e.dono, g_p.eZen, g_p.atual.zen, zenFinal);
 	e.senhaOriginal = (int)senha;
 	e.pendente = false;
 	ui::PainelAviso(e.pGrade, L"");

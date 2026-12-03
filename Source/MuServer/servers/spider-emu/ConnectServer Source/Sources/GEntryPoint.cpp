@@ -73,6 +73,17 @@ bool InitUDP()
 	if (g_xmlConfig.Load() == true){
 		if (g_xmlConfig.EnterNode("ConnectServer") == true)
 		{
+			// SECURITY FIX (2026-12-02): see g_szUdpBindIp in WzUdp.cpp.
+			{
+				extern char g_szUdpBindIp[16];
+				const char * szUdpBind = g_xmlConfig.GetStr("UDPBindIp");
+				if (szUdpBind != NULL && szUdpBind[0] != 0)
+				{
+					memset(g_szUdpBindIp, 0, sizeof(g_szUdpBindIp));
+					strncpy(g_szUdpBindIp, szUdpBind, sizeof(g_szUdpBindIp) - 1);
+				}
+				g_Log.LogAdd(g_Colors.Black(), "[GEntryPoint][InitUDP] :: UDP load reports listen on %s.", g_szUdpBindIp);
+			}
 			g_UDPServerManager.setPort(g_xmlConfig.GetInt("UDPPort"));
 			if (g_UDPServerManager.startServer() == true)
 			{

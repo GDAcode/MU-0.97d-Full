@@ -247,6 +247,12 @@ void PChatProc(LPPMSG_CHATDATA lpChat, short aIndex)
 	int slen = strlen(lpChat->chatmsg);
 	char szId[MAX_IDSTRING+1];
 
+	// SECURITY FIX (2026-12-02): the text came without a terminator and h.size was relayed as sent.
+	// Terminate it inside the struct and never relay more than the struct.
+	if( lpChat->h.size > sizeof(PMSG_CHATDATA) ) lpChat->h.size = sizeof(PMSG_CHATDATA);
+	lpChat->chatmsg[MAX_CHAT-1] = 0;
+	slen = strlen(lpChat->chatmsg);
+
 	if( slen < 1 ) return;
 	//if( PacketCheckTime(lpObj) == FALSE ) return;
 
@@ -424,6 +430,15 @@ void CGChatRecv(LPPMSG_CHATDATA_NUMBER lpMsg, int aIndex)
 	
 	if( PacketCheckTime(lpObj) == FALSE ) return;
 
+	// SECURITY FIX (2026-12-02): the packet was relayed as sent, so the client chose whose index
+	// (NumberH/L) the text appeared under, and the chat ban was ignored. Force the sender's own index,
+	// terminate the text and cap the size.
+	if( (lpObj->Penalty&PENALTY_CHATBAN) == PENALTY_CHATBAN ) return;
+	if( lpMsg->h.size > sizeof(PMSG_CHATDATA_NUMBER) ) lpMsg->h.size = sizeof(PMSG_CHATDATA_NUMBER);
+	lpMsg->NumberH = HIBYTE(aIndex);
+	lpMsg->NumberL = LOBYTE(aIndex);
+	lpMsg->chatmsg[MAX_CHAT-1] = 0;
+
 	DataSend(aIndex, (LPBYTE)lpMsg, lpMsg->h.size);
 	MsgSendV2(lpObj, (LPBYTE)lpMsg, lpMsg->h.size);
 }
@@ -532,8 +547,11 @@ void CGChatWhisperRecv(LPPMSG_CHATDATA_WHISPER lpMsg, int aIndex)
 		pWhisper.h.c    = PMHC_BYTE;
 		pWhisper.h.headcode = 0x02;
 		pWhisper.h.size = sizeof( pWhisper );
-		strcpy(pWhisper.id, gObj[aIndex].Name);
+		// SECURITY FIX (2026-12-02): strcpy wrote 11 bytes into id[10], and the text had no terminator, so
+		// strlen ran past it and up to ~255 bytes of server stack went to the other player.
+		memcpy(pWhisper.id, gObj[aIndex].Name, MAX_IDSTRING);
 		memcpy(pWhisper.chatmsg, lpMsg->chatmsg, MAX_CHAT);
+		pWhisper.chatmsg[MAX_CHAT-1] = 0;
 		len = strlen(pWhisper.chatmsg);
 		if( len > 0 )
 		{

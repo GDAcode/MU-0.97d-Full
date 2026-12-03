@@ -953,7 +953,14 @@ void CGTargetTeleportRecv(LPBYTE aRecv, int aIndex)
 
 	lpTargetObj = &gObj[iTargetIndex];
 
-	if( lpObj->PartyNumber != lpTargetObj->PartyNumber )
+	// SECURITY FIX (2026-12-02): two characters without a party (-1 == -1) counted as the same party, and
+	// nothing checked map or distance, so anyone on the server could be pulled anywhere. Now: a real party,
+	// same map, target on screen (15 cells) and destination near the caster (15 cells).
+	if( lpObj->PartyNumber < 0 ||
+		lpObj->PartyNumber != lpTargetObj->PartyNumber ||
+		lpObj->MapNumber != lpTargetObj->MapNumber ||
+		gObjCalDistance(lpObj, lpTargetObj) > 15 ||
+		abs((int)lpObj->X - (int)x) > 15 || abs((int)lpObj->Y - (int)y) > 15 )
 	{
 		GCTeleportSend(lpTargetObj, 0, lpTargetObj->MapNumber, (BYTE)lpTargetObj->X, (BYTE)lpTargetObj->Y, lpTargetObj->Dir);
 		return;

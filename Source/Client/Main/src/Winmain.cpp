@@ -8,13 +8,13 @@
 //   0x00412230  CheckHack
 //   0x004122B0  KillGLWindowEx         (KillGLWindow in 5.2; the name with Ex is what was already in Ghidra)
 //   0x004123A0  GetFileNameOfFilePath
-//   0x00412490  OpenMainExe            (no reference in the binary: dead code)
-//   0x004124E0  CloseMainExe           (same)
+//   0x00412490  OpenMainExe            (called by WinMain at 0x0041E1DE)
+//   0x004124E0  CloseMainExe           (called by WndProcWz, WM_DESTROY, at 0x00417728)
 //   0x004124F0  DecryptCheckSumKey
 //   0x00412510  GenerateCheckSum
 //   0x004125A0  GetCheckSum
 //   0x00413CC0  GetFileVersion
-//   0x00413D80  DestroyWindow          (C++ overload of the API, as in 5.2; INCOMPLETE: see there)
+//   0x00413D80  DestroyWindow          (C++ overload of the API, as in 5.2; called on exit with CUSTOM_FIX_EXIT_CLEANUP)
 //   0x00414190  WndProcWz
 //   0x0041D1A0  CreateOpenglWindowEx   (CreateOpenglWindow in 5.2)
 //   0x0041D360  StartWindowEx          (StartWindow in 5.2)
@@ -138,6 +138,12 @@
 #include "Dev/Launcher.h"
 #endif
 #ifdef CUSTOM_TRAY_MODE
+#if !defined(DEV_WINDOW_MODE)
+#error CUSTOM_TRAY_MODE needs DEV_WINDOW_MODE (src/Dev/Dev.h): without it hiding to the tray closes the client.
+#endif
+#if !defined(CUSTOM_FIX_INACTIVE_WINDOW_GRAB)
+#error CUSTOM_TRAY_MODE needs CUSTOM_FIX_INACTIVE_WINDOW_GRAB (src/Custom/Custom.h).
+#endif
 #include "Custom/TrayMode.h"
 #endif
 
@@ -161,6 +167,50 @@ char*     lpszLocale = lpszLocaleName[SELECTED_LANGUAGE];
 
 char      Mp3FileName[256];
 
+#ifdef CUSTOM_MUSIC_MCI
+// CUSTOM (CUSTOM_MUSIC_MCI): without MuPlayer.exe the original plays no music at all. Here the track goes to
+// the Windows MCI player (winmm, already linked), on a loop, with the same rules as the MuPlayer path. TRUE
+// while a track is open in MCI (alias MuMusic).
+static BOOL g_bMp3Mci = FALSE;
+
+static void StopMp3Mci(void)
+{
+    if (g_bMp3Mci)
+    {
+        mciSendStringA("close MuMusic", NULL, 0, NULL);
+        g_bMp3Mci = FALSE;
+    }
+}
+
+static BOOL PlayMp3Mci(char* Name)
+{
+    char szFull[MAX_PATH];
+    DWORD dwLen = GetFullPathNameA(Name, MAX_PATH, szFull, NULL);
+    if (dwLen == 0 || dwLen >= MAX_PATH)
+        return FALSE;
+
+    char szCmd[MAX_PATH + 64];
+    sprintf(szCmd, "open \"%s\" type mpegvideo alias MuMusic", szFull);
+    MCIERROR err = mciSendStringA(szCmd, NULL, 0, NULL);
+    if (err != 0)
+    {
+        g_ErrorReport.Write("> PlayMp3 (MCI) <%s> open error %u\r\n", Name, err);
+        return FALSE;
+    }
+
+    err = mciSendStringA("play MuMusic repeat", NULL, 0, NULL);
+    if (err != 0)
+    {
+        g_ErrorReport.Write("> PlayMp3 (MCI) <%s> play error %u\r\n", Name, err);
+        mciSendStringA("close MuMusic", NULL, 0, NULL);
+        return FALSE;
+    }
+
+    g_bMp3Mci = TRUE;
+    return TRUE;
+}
+#endif
+
 // @ 0x00411FB0 - stops the music if Name is the track that is playing: closes the MuPlayer window.
 void StopMp3(char* Name, BOOL bEnforce)
 {
@@ -171,6 +221,15 @@ void StopMp3(char* Name, BOOL bEnforce)
         if (strcmp(Name, Mp3FileName) == 0)
         {
             g_ErrorReport.Write("> StopMp3 <%s>\r\n", Name);
+
+#ifdef CUSTOM_MUSIC_MCI
+            if (g_bMp3Mci)
+            {
+                StopMp3Mci();
+                Mp3FileName[0] = NULL;
+                return;
+            }
+#endif
 
             HWND hWnd = FindWindow(NULL, "MuPlayer");
             if (hWnd)
@@ -199,6 +258,16 @@ void PlayMp3(char* Name, BOOL bEnforce)
             return;
         }
 
+#ifdef CUSTOM_MUSIC_MCI
+        // Same rule as the MuPlayer window below: another track playing is only stopped here.
+        if (g_bMp3Mci)
+        {
+            StopMp3Mci();
+            Mp3FileName[0] = NULL;
+            return;
+        }
+#endif
+
         HWND hWnd = FindWindow(NULL, "MuPlayer");
         if (hWnd)
         {
@@ -209,7 +278,24 @@ void PlayMp3(char* Name, BOOL bEnforce)
     }
 
     FILE* fp = fopen("MuPlayer.exe", "rb");
+#ifdef CUSTOM_MUSIC_MCI
+    // CUSTOM (CUSTOM_MUSIC_MCI): 0x00412050 - the original returns here when MuPlayer.exe is missing.
+    if (fp == NULL)
+    {
+        fp = fopen(Name, "rb");
+        if (fp == NULL) return;
+        fclose(fp);
+
+        g_ErrorReport.Write("> PlayMp3 (MCI) <%s>\r\n", Name);
+        if (PlayMp3Mci(Name))
+        {
+            strcpy(Mp3FileName, Name);
+        }
+        return;
+    }
+#else
     if (fp == NULL) return;
+#endif
     fclose(fp);
 
     fp = fopen(Name, "rb");
@@ -353,20 +439,38 @@ BOOL GetFileNameOfFilePath(char* lpszFile, char* lpszPath)
 
 HANDLE g_hMainExe = INVALID_HANDLE_VALUE;
 
-// @ 0x00412490 - opens the executable itself for reading and keeps the handle. With no
-// reference in the 0.97d binary (dead code).
+// @ 0x00412490 - opens the executable itself for reading and keeps the handle. Called by WinMain
+// (0x0041E1DE): if it fails, the game returns without a message.
 BOOL OpenMainExe(void)
 {
     char lpszFile[MAX_PATH];
+#ifdef CUSTOM_FIX_MAINEXE_PATH
+    // CUSTOM (CUSTOM_FIX_MAINEXE_PATH): 0x00412490 - the original takes the file name from the command line
+    // (GetFileNameOfFilePath, no limit) and opens it relative to the current folder: started from another
+    // folder, CreateFile fails and the game closes silently. Here the full path of the module.
+    DWORD dwLen = GetModuleFileName(NULL, lpszFile, MAX_PATH);
+    if (dwLen == 0 || dwLen >= MAX_PATH)
+    {
+        g_ErrorReport.Write("OpenMainExe - GetModuleFileName failed (%u)\r\n", GetLastError());
+        return FALSE;
+    }
+#else
     char* lpszCommandLine = GetCommandLine();
     GetFileNameOfFilePath(lpszFile, lpszCommandLine);
+#endif
 
     g_hMainExe = CreateFile((char*)lpszFile, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+#ifdef CUSTOM_FIX_MAINEXE_PATH
+    if (g_hMainExe == INVALID_HANDLE_VALUE)
+    {
+        g_ErrorReport.Write("OpenMainExe - cannot open %s (%u)\r\n", lpszFile, GetLastError());
+    }
+#endif
 
     return (INVALID_HANDLE_VALUE != g_hMainExe);
 }
 
-// @ 0x004124E0 - with no reference in the 0.97d binary (dead code).
+// @ 0x004124E0 - called by WndProcWz on WM_DESTROY (0x00417728).
 void CloseMainExe(void)
 {
     CloseHandle(g_hMainExe);
@@ -564,6 +668,14 @@ void DestroyWindow()
     {
         ReleaseTexture(i);
     }
+#ifdef CUSTOM_TEX_RANGE
+    // CUSTOM (CUSTOM_TEX_RANGE): DestroyWindow 0x00413D80, after the 0x5AA loop - the loop above stops at the original table; the item textures
+    // that went after it (see OpenItemTextures) are released here.
+    for (int i = MAX_BITMAPS; i < MAX_BITMAPS + CUSTOM_TEX_EXTRA; i++)
+    {
+        ReleaseTexture(i);
+    }
+#endif
 
     delete[] ModelsDump;
 
@@ -583,6 +695,9 @@ void DestroyWindow()
     HWND shWnd = FindWindow(NULL, "MuPlayer");
     if (shWnd)
         SendMessage(shWnd, WM_DESTROY, 0, 0);
+#ifdef CUSTOM_MUSIC_MCI
+    StopMp3Mci();
+#endif
 
     // The original passes the address of a local never written by this function (in its frame it is the
     // position that the memory protection used as a key); Windows only writes the old state into it.
@@ -1807,6 +1922,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
                     }
                 }
 
+#ifdef CUSTOM_FIX_IDLE_CPU
+                // CUSTOM (CUSTOM_FIX_IDLE_CPU): the original runs the next pass at once. Inactive or
+                // minimized, nothing is drawn: wait for a message (the socket included) for up to 10 ms.
+                if (!g_bWndActive || IsIconic(g_hWnd))
+                {
+                    MsgWaitForMultipleObjects(0, NULL, FALSE, 10, QS_ALLINPUT);
+                }
+#endif
+
                 if (g_bWndActive)
                 {
                     SceneDispatch(g_hDC);
@@ -1867,10 +1991,24 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
     {
     }
 
-    // PENDING (0x0042153C-0x00421540): five NOPs, the exact size of a CALL rel32, where 5.2
+    // RESOLVED by CUSTOM_FIX_EXIT_CLEANUP (on in Custom.h). 0x0042153C-0x00421540: five NOPs, the exact size of a CALL rel32, where 5.2
     // calls DestroyWindow(). Unoptimized VC6 does not generate NOPs, and in the binary there is no direct
     // CALL to DestroyWindow (0x00413D80): everything points to the call having been erased by hand in the
-    // distribution. Here it stays as it is in the binary - no call.
+    // distribution. With CUSTOM_FIX_EXIT_CLEANUP off it stays as it is in the binary - no call.
+#ifdef CUSTOM_FIX_EXIT_CLEANUP
+    // CUSTOM (CUSTOM_FIX_EXIT_CLEANUP): 0x0042153C - the call of 5.2, plus the UnregisterHotKey nobody
+    // makes. Without it the screen saver stays at 5 hours after the game closes. Inside a try (the
+    // project builds with /EHa): the release runs after KillGLWindowEx and must not turn the exit into a crash.
+    UnregisterHotKey(g_hWnd, 0);
+    try
+    {
+        DestroyWindow();
+    }
+    catch (...)
+    {
+        g_ErrorReport.Write("DestroyWindow - exception on exit\r\n");
+    }
+#endif
 
     return msg.wParam;
 }

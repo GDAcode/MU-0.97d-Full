@@ -140,8 +140,21 @@ std::wstring Agora(bool arquivo)
 {
 	SYSTEMTIME t;
 	GetLocalTime(&t);
-	return arquivo ? Fmt(L"%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+	return arquivo ? Fmt(L"%04d%02d%02d-%02d%02d%02d-%03d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds)
 		: Fmt(L"%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+}
+
+// Backup folder of one save: backup\<date-time with milliseconds>, with -2, -3... if it already exists (two
+// saves in the same millisecond do not share the folder: Grava does not overwrite a backup that exists, so the
+// second one would have no copy of its own previous file). The folder is created by Grava when it writes.
+std::wstring PastaBackupNova()
+{
+	const std::wstring base = PastaDoPrograma() + L"\\backup\\" + Agora(true);
+	std::wstring p = base;
+	for (int n = 2; PathFileExistsW(p.c_str()); ++n)
+		p = base + L"-" + std::to_wstring(n);
+	CreateDirectoryW((PastaDoPrograma() + L"\\backup").c_str(), nullptr);
+	return p;
 }
 
 void Log(int tipo, const std::wstring& texto)
@@ -530,9 +543,15 @@ void MontaColunas()
 	if (d)
 	{
 		for (size_t i = 0; i < d->chavePt.size(); ++i)
-			cols.push_back({ Lingua() == ZUI_LANG_EN ? d->chaveEn[i] : d->chavePt[i], d->id == L"commonloc" ? (i == 0 ? 140 : 130) : d->varios ? 44 : 70 });
+		{
+			// The es / vi titles fall back to the pt one if a screen does not have them.
+			auto t = [](const std::vector<std::wstring>& v, size_t i, const std::wstring& alt) { return i < v.size() ? v[i] : alt; };
+			cols.push_back({ Tr(d->chaveEn[i].c_str(), d->chavePt[i].c_str(), t(d->chaveEs, i, d->chavePt[i]).c_str(), t(d->chaveVi, i, d->chavePt[i]).c_str()),
+				d->id == L"commonloc" ? (i == 0 ? 140 : 130) : d->varios ? 44 : 70 });
+		}
 		if (d->extra)
-			cols.push_back({ Lingua() == ZUI_LANG_EN ? d->extraEn : d->extraPt, d->id == L"commonloc" ? 420 : d->varios ? 220 : 170 });
+			cols.push_back({ Tr(d->extraEn.c_str(), d->extraPt.c_str(), (d->extraEs.empty() ? d->extraPt : d->extraEs).c_str(), (d->extraVi.empty() ? d->extraPt : d->extraVi).c_str()),
+				d->id == L"commonloc" ? 420 : d->varios ? 220 : 170 });
 		if (EhLoja(d))
 			cols.push_back({ Tr(L"Cell (x, y)", L"Célula (x, y)", L"Celda (x, y)", L"Ô (x, y)"), 104 });
 		for (auto& c : d->cols)
@@ -915,6 +934,8 @@ void Duplica()
 		std::vector<ui::CampoDlg> c(1);
 		c[0].rotulo = itens ? Tr(L"New index (0..31, same group)", L"Novo índice (0..31, mesmo grupo)", L"Nuevo índice (0..31, mismo grupo)", L"Chỉ số mới (0..31, cùng nhóm)")
 			: Tr(L"New number", L"Novo número", L"Nuevo número", L"Số mới");
+		if (!itens && d->chaveMin != LLONG_MIN && d->chaveMax != LLONG_MAX)
+			c[0].rotulo += Fmt(L" (%lld..%lld)", d->chaveMin, d->chaveMax);
 		c[0].valor = std::to_wstring(itens ? nova % 32 : nova);
 		const int b = ui::Dialogo(g_janela, Tr(L"Duplicate entry", L"Duplicar entrada", L"Duplicar entrada", L"Nhân bản mục"),
 			Tr(L"The new entry copies every field of the selected one (on both sides).", L"A nova entrada copia todos os campos da selecionada (nos dois lados).",
@@ -922,9 +943,28 @@ void Duplica()
 			c, { Tr(L"Duplicate", L"Duplicar", L"Duplicar", L"Nhân bản"), Tr(L"Cancel", L"Cancelar", L"Cancelar", L"Hủy") }, 0, 1);
 		if (b != 0)
 			return;
-		nova = _wtoi(c[0].valor.c_str());
+		// Only digits: _wtoi would turn "abc" into 0 and "300x" into 300. The limits of each table are checked
+		// by Doc::Duplica (chaveMin / chaveMax: gate.txt 0..254, skills 0..254...).
+		std::wstring v = c[0].valor;
+		while (!v.empty() && iswspace(v.back()))
+			v.pop_back();
+		while (!v.empty() && iswspace(v.front()))
+			v.erase(v.begin());
+		if (v.empty() || v.size() > 9 || !std::all_of(v.begin(), v.end(), [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; }))
+		{
+			Erro(Fmt(Tr(L"Not duplicated: \"%s\" is not a number.", L"Não duplicou: \"%s\" não é número.", L"No se duplicó: \"%s\" no es un número.", L"Không nhân bản: \"%s\" không phải số."), c[0].valor.c_str()));
+			return;
+		}
+		nova = _wtoi(v.c_str());
 		if (itens)
-			nova = (modelo / 32) * 32 + std::clamp(nova, 0, 31);
+		{
+			if (nova > 31)
+			{
+				Erro(Fmt(Tr(L"Not duplicated: the index goes from 0 to 31 (%d).", L"Não duplicou: o índice vai de 0 a 31 (%d).", L"No se duplicó: el índice va de 0 a 31 (%d).", L"Không nhân bản: chỉ số từ 0 đến 31 (%d)."), nova));
+				return;
+			}
+			nova = (modelo / 32) * 32 + nova;
+		}
 	}
 	std::wstring erro;
 	if (!d->Duplica(modelo, nova, erro))
@@ -1020,9 +1060,9 @@ bool Salva(dados::Doc* d, bool perguntar = true)
 		ui::Dialogo(g_janela, Tr(L"Not saved", L"Não gravado", L"No guardado", L"Chưa lưu"), t, nada, { L"OK" }, 0, 0, true);
 		return false;
 	}
-	const std::wstring bk = PastaDoPrograma() + L"\\backup\\" + Agora(true);
-	CreateDirectoryW((PastaDoPrograma() + L"\\backup").c_str(), nullptr);
+	const std::wstring bk = PastaBackupNova();
 	bool servidor = false, cliente = false, ok = true;
+	std::wstring falhas;
 	for (dados::Fonte* f : d->Todas())
 	{
 		if (!f->Mudou())
@@ -1032,6 +1072,7 @@ bool Salva(dados::Doc* d, bool perguntar = true)
 		if (!dados::Grava(*f, bk, grav, erro))
 		{
 			Log(ZUI_LOG_ERROR, erro);
+			falhas += erro + L"\n";
 			ok = false;
 			continue;
 		}
@@ -1057,6 +1098,12 @@ bool Salva(dados::Doc* d, bool perguntar = true)
 				L"Archivo del cliente: hay que distribuirlo a los jugadores (actualizador, launcher o parche).", L"Tệp client: phải phát cho người chơi (bản cập nhật, launcher hoặc patch).");
 		std::vector<ui::CampoDlg> nada;
 		ui::Dialogo(g_janela, Tr(L"Saved", L"Gravado", L"Guardado", L"Đã lưu"), t, nada, { L"OK" }, 0, 0);
+	}
+	if (!ok)
+	{
+		// The file was not written (removed, locked...): the edits stay open and the screen says so.
+		std::vector<ui::CampoDlg> nada;
+		ui::Dialogo(g_janela, Tr(L"Not saved", L"Não gravado", L"No guardado", L"Chưa lưu"), falhas, nada, { L"OK" }, 0, 0, true);
 	}
 	Aviso(ok ? Tr(L"Saved.", L"Gravado.", L"Guardado.", L"Đã lưu.") : Tr(L"Save failed: see the log.", L"Falha ao gravar: ver o log.", L"Error al guardar: ver el registro.", L"Lưu lỗi: xem nhật ký."));
 	return ok;
@@ -1435,7 +1482,7 @@ void SalvaComo(bool cliente)
 	if (p.empty())
 		return;
 	std::wstring erro;
-	if (!dados::GravaComo(*f, p, PastaDoPrograma() + L"\\backup\\" + Agora(true), erro))
+	if (!dados::GravaComo(*f, p, PastaBackupNova(), erro))
 	{
 		Erro(erro);
 		return;

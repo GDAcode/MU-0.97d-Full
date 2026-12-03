@@ -230,12 +230,21 @@ void Banco::Desconecta()
 
 bool Banco::Inicia()
 {
-	return SQL_SUCCEEDED(SQLSetConnectAttrW(m_dbc, SQL_ATTR_AUTOCOMMIT, reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF), 0));
+	if (SQL_SUCCEEDED(SQLSetConnectAttrW(m_dbc, SQL_ATTR_AUTOCOMMIT, reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_OFF), 0)))
+		return true;
+	GuardaErro(SQL_HANDLE_DBC, m_dbc);
+	return false;
 }
 
 bool Banco::Fim(bool confirma)
 {
 	const bool ok = SQL_SUCCEEDED(SQLEndTran(SQL_HANDLE_DBC, m_dbc, confirma ? SQL_COMMIT : SQL_ROLLBACK));
+	// COMMIT failed: rolls back before turning autocommit on again (turning it on commits whatever
+	// is still open). The error of the COMMIT is what stays in Erro().
+	if (!ok)
+		GuardaErro(SQL_HANDLE_DBC, m_dbc);
+	if (!ok && confirma)
+		SQLEndTran(SQL_HANDLE_DBC, m_dbc, SQL_ROLLBACK);
 	SQLSetConnectAttrW(m_dbc, SQL_ATTR_AUTOCOMMIT, reinterpret_cast<SQLPOINTER>(SQL_AUTOCOMMIT_ON), 0);
 	return ok;
 }

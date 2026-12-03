@@ -431,9 +431,16 @@ void GCCloseMsgSend(int aIndex, BYTE result)
 void CGClientMsg(LPPMSG_CLIENTMSG lpMsg, int aIndex)
 {	
 	// 0.96.40 (0x004172E0): only logs; with Flag 0, at most 100 lines per connection.
+	// SECURITY FIX (2026-12-02): with Flag != 0 every packet wrote a log line with no limit, so a client could
+	// fill the disk. The same 100-lines-per-connection limit now applies to both cases.
 	if( lpMsg->Flag )
 	{
-		LogAddC(LOGC_RED, "error-L1 : HackCheck [%s][%s] 0x%x 0x%x", gObj[aIndex].AccountID, gObj[aIndex].Name, lpMsg->Flag, lpMsg->subFlag);
+		if( gObj[aIndex].m_ClientHackLogCount < 100 )
+		{
+			LogAddC(LOGC_RED, "error-L1 : HackCheck [%s][%s] 0x%x 0x%x", gObj[aIndex].AccountID, gObj[aIndex].Name, lpMsg->Flag, lpMsg->subFlag);
+		}
+		gObj[aIndex].m_ClientHackLogCount++;
+		if( gObj[aIndex].m_ClientHackLogCount >= 100 ) gObj[aIndex].m_ClientHackLogCount = 100;
 	}
 	else
 	{
@@ -600,7 +607,11 @@ void CGPCharDel(LPPMSG_CHARDELETE lpMsg, int aIndex)
 	memcpy(pCDel.AccountID, gObj[aIndex].AccountID, MAX_IDSTRING);
 	memcpy(pCDel.Name, lpMsg->Name, MAX_IDSTRING);
 	pCDel.Guild		 = 0;
-	if( gObj[aIndex].GuildNumber > 0 )
+	// SECURITY FIX (2026-12-02): this used the guild of the LAST character played (gObj Name/lpGuild), not of
+	// the character being deleted. The DataServer now resolves the guild from the deleted character itself
+	// (and ignores these fields), so they are sent empty.
+	memset(pCDel.GuildName, 0, sizeof(pCDel.GuildName));
+	if( 0 )
 	{
 		if( gObj[aIndex].lpGuild != NULL )
 		{

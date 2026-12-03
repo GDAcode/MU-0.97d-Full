@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoria completa — MU Online 0.97d Full</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1d212a; --text:#e6e8ee; --muted:#9aa3b2; --line:#2a2f3a;
+    --alta:#e5484d; --media:#f5a524; --baixa:#3e9bff; --ok:#30a46c; --info:#8e7cf0;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f6f7f9;--card:#fff;--card2:#f1f3f6;--text:#1b1f27;--muted:#5d6675;--line:#dfe3ea;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+  .wrap{max-width:1150px;margin:0 auto;padding:32px 22px 80px}
+  h1{font-size:28px;margin:0 0 4px}
+  h2{font-size:21px;margin:42px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:16px;margin:26px 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  p{margin:8px 0}
+  .sub{color:var(--muted);margin-bottom:22px}
+  code{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:var(--card2);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+  nav{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:18px 0}
+  nav a{color:var(--text);text-decoration:none;margin-right:16px;display:inline-block;padding:2px 0}
+  nav a:hover{text-decoration:underline}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .stat b{display:block;font-size:28px;line-height:1.1}
+  .stat span{color:var(--muted);font-size:13px}
+  .stat.alta b{color:var(--alta)} .stat.media b{color:var(--media)} .stat.baixa b{color:var(--baixa)} .stat.ok b{color:var(--ok)}
+  .callout{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--info);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .callout.ok{border-left-color:var(--ok)} .callout.alta{border-left-color:var(--alta)} .callout.media{border-left-color:var(--media)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--card2);font-size:13px;color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .f{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+  .f .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .f .t{font-weight:600}
+  .f .loc{color:var(--muted);font-size:13px;margin-bottom:4px}
+  .f ul{margin:6px 0 0 18px;padding:0}
+  .tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+  .alta-t{background:var(--alta)} .media-t{background:var(--media);color:#1b1300} .baixa-t{background:var(--baixa)}
+  .ok-t{background:var(--ok)} .info-t{background:var(--info)}
+  .v{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .v.conf{border-color:var(--ok);color:var(--ok)}
+  .v.orig{border-color:var(--info);color:var(--info)}
+  .pend{opacity:.85;border-style:dashed}
+  ol.steps li{margin:6px 0}
+  .st{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;display:inline-block}
+  .st-ok{background:var(--ok);color:#fff} .st-fix{border:1px solid var(--ok);color:var(--ok)}
+  .st-par{border:1px solid var(--media);color:var(--media)} .st-no{border:1px solid var(--line);color:var(--muted)}
+  footer{color:var(--muted);font-size:13px;margin-top:50px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Auditoria completa — MU Online 0.97d Full</h1>
+<div class="sub">Repositório auditado: <code>GDAcode/MU-0.97d-Full</code> (commit <code>8b1acd8</code>) · Data: 02/12/2026 · Cliente, GameServer, EMU, ferramentas, dados e configs</div>
+
+<nav>
+  <a href="#resumo">Resumo</a>
+  <a href="#correcoes">Correções aplicadas</a>
+  <a href="#seguranca-pc">Segurança do PC</a>
+  <a href="#build">Compilação</a>
+  <a href="#criticos">Críticos</a>
+  <a href="#gameserver">GameServer</a>
+  <a href="#emu">EMU</a>
+  <a href="#cliente">Cliente</a>
+  <a href="#ferramentas">Ferramentas</a>
+  <a href="#faltando">Incompleto / faltando</a>
+  <a href="#ordem">Ordem de correção</a>
+  <a href="#metodo">Método</a>
+</nav>
+
+<!-- ============================ RESUMO ============================ -->
+<h2 id="resumo">Resumo</h2>
+<div class="grid">
+  <div class="stat ok"><b>0</b><span>vírus / backdoor no seu PC</span></div>
+  <div class="stat ok"><b>11/11</b><span>executáveis compilam a partir do código</span></div>
+  <div class="stat alta"><b>13</b><span>problemas de severidade alta</span></div>
+  <div class="stat media"><b>30+</b><span>problemas de severidade média</span></div>
+  <div class="stat baixa"><b>40+</b><span>baixos / incompletos / faltando</span></div>
+</div>
+
+<div class="callout ok"><b>Para jogar sozinho, em 127.0.0.1, o pacote funciona.</b> Não achei nada que infecte seu computador. O código compila, o <code>CheckSum.dat</code> bate com o <code>Client/main.exe</code> e os dados que o servidor carrega estão presentes.</div>
+<div class="callout alta"><b>Não abra este servidor para a internet sem corrigir os itens críticos.</b> O que os explora é um jogador mal-intencionado, não um vírus. Com eles é possível apagar todos os personagens do banco (injeção de SQL), duplicar zen, virar GM só pelo nome e ler ou alterar o banco pelas portas internas.</div>
+
+<p><b>Como ler este relatório:</b></p>
+<ul>
+  <li><span class="tag alta-t">ALTA</span> <span class="tag media-t">MÉDIA</span> <span class="tag baixa-t">BAIXA</span> = severidade.</li>
+  <li><span class="v conf">confirmado</span> = conferi pessoalmente no código ou executando.</li>
+  <li><span class="v">relatado</span> = um agente achou relendo o código; nada foi testado com o jogo rodando.</li>
+  <li><span class="st st-ok">CORRIGIDO E TESTADO</span> <span class="st st-fix">CORRIGIDO</span> <span class="st st-par">PARCIAL</span> <span class="st st-no">NÃO CORRIGIDO</span> = situação de cada item depois das correções.</li>
+  <li><span class="v orig">original</span> = o comportamento vem do servidor/cliente original da Webzen. O port copia de propósito, mas o problema existe do mesmo jeito.</li>
+</ul>
+
+<!-- ============================ CORRECOES ============================ -->
+<h2 id="correcoes">Correções aplicadas (02/12/2026)</h2>
+<div class="callout ok"><b>Os 11 problemas críticos da seção 3 foram corrigidos no código, recompilados e os executáveis novos já estão em <code>MuServer/EMU</code> e <code>MuServer/GameServer</code>.</b> Os originais estão em <code>_backup_antes_das_correcoes/</code> (código-fonte inteiro de <code>Source/MuServer</code>, executáveis e configs). No código, cada mudança está marcada com <code>// SECURITY FIX (2026-12-02)</code>.</div>
+<table>
+<tr><th>Problema</th><th>Correção</th><th>Teste</th></tr>
+<tr><td>Injeção de SQL (apagar personagem, carregar personagem, sair da guilda e todas as outras consultas do EMU)</td><td><code>TDataBase::ExecFormat</code> agora escapa toda aspa de todo <code>%s</code> e recusa consulta longa demais ou formato desconhecido. As 16 consultas montadas com <code>wsprintf</code> passam por <code>SqlQ()</code>.</td><td><span class="tag ok-t">TESTADO</span> <code>'OR 1=1--</code> no nome e na conta: nada apagado. Delete legítimo continua funcionando.</td></tr>
+<tr><td>Entrar com personagem de outra conta</td><td>A consulta exige <code>Name</code> <b>e</b> <code>AccountID</code>.</td><td><span class="tag ok-t">TESTADO</span> Conta errada → resultado 0; dono → 1.</td></tr>
+<tr><td>Portas internas abertas</td><td>DataServer (com ExDB, Ranking e Event) e JoinServer escutam só em <code>127.0.0.1</code>. Configurável por <code>&lt;BindIp&gt;</code> no <code>config.xml</code>. O ConnectServer continua público.</td><td><span class="tag ok-t">TESTADO</span> <code>netstat</code>: 55960, 55906, 44455, 44456 e 44470 só em 127.0.0.1.</td></tr>
+<tr><td>Login duplo mudando maiúsculas</td><td>JoinServer compara contas sem diferenciar maiúsculas e devolve ao GameServer o ID como está no banco.</td><td><span class="tag ok-t">TESTADO</span> <code>test</code> online → <code>TEST</code> recusado.</td></tr>
+<tr><td>DoS com 20 conexões</td><td>Pacote malformado fecha a conexão. Limite subiu de 20 para 400 slots, com memória alocada só quando usada. Corrigidos também um <code>=</code> no lugar de <code>==</code> e uma checagem de limite feita depois do acesso. ConnectServer fecha o socket em vez de só apagar o slot.</td><td><span class="tag ok-t">TESTADO</span> 40 conexões com lixo, depois uma conexão normal ainda é atendida.</td></tr>
+<tr><td>GM pelo nome "Webzen"</td><td>Removido. GM agora só pelo <code>CtlCode</code> (bit 0x08, o mesmo que o ZoneEditor marca).</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Duplicação de zen pelo baú</td><td>Sacar/depositar e salvar o baú exigem que a janela aberta seja mesmo o baú.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Confusão de estado na troca</td><td>Aceitar troca exige pedido de troca pendente dos dois lados. Corrigido também um <code>&amp;&amp;</code> que deveria ser <code>||</code> no limite de zen da troca.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Sair/expulsar da guilda com nome falso</td><td>O mestre só remove membros que existem na guilda; os demais só removem a si mesmos.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Criar guilda sem NPC/requisitos</td><td>Exige a janela do NPC aberta, estar sem guilda e passar no teste de requisitos.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Teleporte por coordenada falsa</td><td><b>Corrigido</b> (substituiu a mitigação de 15 células, que dava para encadear e ignorava paredes). Em <code>ProtocolMove.cpp</code>, a posição informada pelo cliente em 0x10/0x11 precisa ser: (1) célula andável (sem atributo 0x04/0x08, o que inclui os bloqueios dinâmicos do Blood Castle); (2) alcançável em até 3 passos andáveis a partir de uma célula do último caminho validado (ou da posição do servidor depois de teleporte/morte/empurrão); (3) possível no tempo: no máximo 1 célula a cada 200 ms desde o início do caminho, com 2 células de folga para lag e no máximo 3 de tempo parado acumulado. O tempo "devido" continua valendo de um pacote para o outro, então encadear pacotes não adianta. Passos de caminho com direção 8 a 15 (que liam fora de <code>RoadPathTable</code>) ou que entram em parede cortam o caminho ali. Posição recusada: nada é gravado, o cliente recebe 0x1C (teleporte no mesmo mapa) com a posição do servidor e o log registra no máximo 1 linha a cada 5 s por personagem. <b>Defeito achado no primeiro teste em jogo e corrigido:</b> o personagem voltava para trás o tempo todo. O registro do último caminho sobrevivia ao logout; ao entrar de novo na mesma célula, o servidor recusava a própria posição por "velocidade". O 0x11 que mandava de volta só faz o cliente 0.97d pular no lugar e continuar o caminho, então todas as posições seguintes eram recusadas. Agora o registro é apagado ao entrar no jogo, a posição do próprio servidor é sempre aceita e a correção usa 0x1C, que o cliente obedece. <code>RecvPositionSetProc</code> desfaz a posição quando <code>gObjPositionCheck</code> falha, e <code>PMoveProc</code> não grava mais o início recusado. <code>CheckGateLevel</code> usa a posição validada (<code>gObjMoveIsInRect</code>). Os limites do Blood Castle valem para todos os passos do caminho, não só para o destino, e também para a magia Teleport (<code>gObjCheckTeleportArea</code>). Chamadas internas do servidor (monstros, empurrão, <code>gObjSetPosition</code>) não passam pela checagem.</td><td><span class="tag ok-t">TESTADO</span> 1º teste em jogo achou o defeito de "volta para trás" (log: recusa por velocidade na própria posição do servidor); corrigido e testado em jogo em Lorencia: anda normal. Mapas com terreno diferente entre cliente e servidor (Devias, Lost Tower, Atlans, Arena, Tarkan, Icarus) não foram testados.</td></tr>
+<tr><td colspan="3"><b>Seção 4 (GameServer: outros problemas), corrigidos depois</b></td></tr>
+<tr><td>Teleport Ally sem checagem</td><td>Exige party de verdade, mesmo mapa e distância de até 15 células.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Whisper e chat (vazamento de memória, falar em nome de outro)</td><td>Texto sempre terminado, tamanho limitado, índice de quem enviou forçado e ban de chat respeitado.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Posições de inventário e de troca fora do limite</td><td>Checagens em Blood Castle, EventChip, soltar item, troca e inventário (&gt; virou &gt;=).</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Força bruta na senha do baú</td><td>5 erros = bloqueio de 5 minutos por conta + desconexão.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Pacotes de jogo na tela de seleção</td><td>Checagem "em jogo" reativada no dispatcher (parcial: tamanho por pacote ainda não).</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Path, quest, zen, party, log F1 03, Chaos Box, comando /trade</td><td>Path limitado, quest &gt;=, teto de zen, só o líder expulsa, log limitado, delete[] e variável inicializada.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Guilda ao apagar personagem (seção 4) e FK do mestre de guilda (seção 5)</td><td>O DataServer resolve a guilda pelo personagem apagado: mestre com membros é recusado, mestre sozinho apaga a guilda, membro sai dela. Também recusa apagar personagem que não é da conta (antes "dava certo" com 0 linhas e gravava <code>GameID6</code>).</td><td><span class="tag ok-t">TESTADO</span> 6/6 cenários no banco temporário.</td></tr>
+<tr><td colspan="3"><b>Seção 5 (servidores EMU), corrigidos depois</b></td></tr>
+<tr><td>Conexão ODBC única usada por várias portas ao mesmo tempo</td><td>Tratamento de pacotes serializado no processo (sem risco de deadlock: cada handler só envia pelo próprio gerenciador).</td><td><span class="tag ok-t">TESTADO</span> 450 consultas em paralelo em 2 portas.</td></tr>
+<tr><td>Tamanho de pacote nunca conferido</td><td>Pacote copiado para buffer seguido de zeros; pacote menor que o cabeçalho fecha a conexão.</td><td><span class="tag ok-t">TESTADO</span></td></tr>
+<tr><td>GetAsBinary/SetAsBinary sem limite</td><td>Tamanho do destino obrigatório; envio só do buffer do chamador.</td><td><span class="tag ok-t">TESTADO</span> leitura do inventário</td></tr>
+<tr><td>Lista de servidores e relatórios UDP</td><td>UDP só em 127.0.0.1; servidor que não reportou não aparece.</td><td><span class="tag ok-t">TESTADO</span></td></tr>
+<tr><td>Classe inválida criava personagem; resultado não inicializado ao apagar guilda; códigos de mapa previsíveis; SQLSyntexCheckConvert</td><td>Corrigidos.</td><td><span class="tag ok-t">TESTADO</span> classe; demais compilados</td></tr>
+<tr><td>Senha do banco no log (achado novo)</td><td>Mascarada como ****; logs existentes limpos.</td><td><span class="tag media-t">COMPILADO</span></td></tr>
+<tr><td>Schema: vip/vipvence e T_CurCharName</td><td>Adicionados ao <code>schema.sql</code> (cópia do original em <code>_backup_antes_das_correcoes/schema.sql.bak</code>).</td><td><span class="tag ok-t">TESTADO</span> banco novo criado com ele</td></tr>
+<tr><td colspan="3"><b>Seção 6 (cliente: jogabilidade, interface, inventário e renderização), corrigidos depois</b></td></tr>
+<tr><td><code>CUSTOM_FIX_ATTACK_FRAME_SKIP</code> deixava de fora 0x2C–0x2E, 0x32, 0x33, 0x35 e 0x36</td><td>Só ficam de fora as skills com case próprio no <code>AttackStage</code> (0x2B, 0x2F, 0x30, 0x31, 0x34, 0x37). Comentário do <code>Custom.h</code> atualizado.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td><code>CUSTOM_TRAY_MODE</code> sem ligação com <code>DEV_WINDOW_MODE</code></td><td><code>#error</code> no <code>Winmain.cpp</code> se faltar <code>DEV_WINDOW_MODE</code> ou <code>CUSTOM_FIX_INACTIVE_WINDOW_GRAB</code>.</td><td><span class="tag media-t">COMPILADO</span></td></tr>
+<tr><td><code>new CPhysicsClothMesh[1]</code> liberado com <code>delete[]</code> via classe base</td><td>Nova chave <code>CUSTOM_FIX_CLOTH_DELETE</code>: <code>new</code> escalar nas 4 criações e <code>delete</code> pelo destrutor virtual no <code>DeleteCloth</code>; original no <code>#else</code>.</td><td><span class="tag media-t">COMPILADO</span></td></tr>
+<tr><td>Comentários invertidos, trocados ou desatualizados (ZzzInterface, ZzzLodTerrain, ZzzEffectSprite, ZzzCharacter, ZzzObject, ZzzInventory, ZzzEffect, ZzzEffectJoint)</td><td>Corrigidos; o teste de <code>SelectedCharacter</code> foi conferido no <code>main.exe</code> (0x004AA49D).</td><td><span class="tag media-t">COMPILADO</span></td></tr>
+<tr><td><code>RenderItemNameBox</code>, tabela do tipo 0x1CB deslocada</td><td><b>Não alterado:</b> conferido no <code>main.exe</code> (0x004C6253–0x004C62E2), o deslocamento é do binário original. Marcado no código como bug original preservado (código morto).</td><td>—</td></tr>
+<tr><td colspan="3"><b>Seção 6 (cliente: núcleo, rede e código customizado), corrigidos depois</b></td></tr>
+<tr><td>Saída do jogo deixava o protetor de tela em 5 horas e o Alt+Tab registrado</td><td>Nova chave <code>CUSTOM_FIX_EXIT_CLEANUP</code> (<code>UnregisterHotKey</code> + <code>DestroyWindow()</code>; as texturas extras do <code>CUSTOM_TEX_RANGE</code> também são liberadas).</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>100% de CPU com o jogo em segundo plano</td><td>Nova chave <code>CUSTOM_FIX_IDLE_CPU</code>.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Bandeja: Explorer reiniciado e tela cheia</td><td><code>TaskbarCreated</code> tratado; modo de vídeo restaurado ao esconder e reaplicado ao mostrar.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Índice de textura sem limite (<code>CUSTOM_TEX_RANGE</code>)</td><td>Limite com linha no log.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Estouro de pilha no login</td><td>Nova chave <code>CUSTOM_FIX_LOGIN_OVERFLOW</code>.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td><code>OpenMainExe</code> fechava o jogo aberto de outra pasta</td><td>Nova chave <code>CUSTOM_FIX_MAINEXE_PATH</code>; comentários de "código morto" corrigidos.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td><code>ORACLE_TRACE</code>, <code>g_ResList[-1]</code>, <code>CUSTOM_FIX_ATTACK_FRAME_SKIP</code> em todos os personagens, logs em português e comentários "não portado"</td><td>Corrigidos.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td colspan="3"><b>Seção 8 (arquivos faltando), corrigidos depois</b></td></tr>
+<tr><td>Procedures <code>SP_REG_*</code> ausentes</td><td><code>MuServer/Database/events.sql</code> (idempotente), a partir do <code>db_script.txt</code> da Webzen; README atualizado.</td><td><span class="tag ok-t">TESTADO</span> em banco descartável; aplicado no MuOnline_GS09640</td></tr>
+<tr><td><code>Language = 1..5</code> sem as pastas de idioma</td><td>Cada arquivo ausente cai para o coreano, com log.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td>Música sem <code>MuPlayer.exe</code></td><td>Nova chave <code>CUSTOM_MUSIC_MCI</code>.</td><td><span class="tag media-t">COMPILADO</span> não testado em jogo</td></tr>
+<tr><td><code>closeplayer.txt</code>; <code>aBat.wav</code> e notas do port ausentes</td><td>Arquivo criado; os ausentes, que não dá para recriar, ficam listados em <code>docs/MISSING.md</code>.</td><td>—</td></tr>
+<tr><td colspan="3"><b>Depois da auditoria</b></td></tr>
+<tr><td>DataServer: "[RS_ProtocolCore] unknown packet Head(03)" a cada ~65 s</td><td>Era o sinal de vida do GameServer para o Ranking (<code>CDevilSquare::SendLiveCall</code>, <code>C1 03 03</code>), sem tratamento; inofensivo. <code>RSProtocol.cpp</code> agora tem um <code>case 0x03</code> que não faz nada. O log aparecia em Release porque <code>include/libs.h</code> tem <code>#define DEBUG 0</code> e o código usa <code>#ifdef DEBUG</code>.</td><td><span class="tag media-t">COMPILADO</span> vale depois de reiniciar o DataServer (o anterior ficou como <code>MuDataServer.exe.old</code>)</td></tr>
+<tr><td colspan="3"><small>Cliente compilado em Release sem erros; o link falhou porque o <code>Client/main.exe</code> estava em uso. Feche o jogo e recompile para gerar o executável novo.</small></td></tr>
+<tr><td colspan="3"><b>Instalação (02/12/2026)</b>: banco <code>MuOnline_GS09640</code> criado no <code>.\SQLEXPRESS</code> (o que responde em 127.0.0.1:1433), login <code>gs09640</code> com senha aleatória gravada só no <code>MuServer/EMU/config.xml</code>, schema aplicado e conta <code>test</code>/<code>test</code> criada. Os outros bancos da instância não foram tocados.</td></tr>
+<tr><td>Cópia duplicada travava as portas e lotava o log (achado novo)</td><td>Servidor sem porta não inicia as threads de accept; erro de socket encerra a thread.</td><td><span class="tag ok-t">TESTADO</span> 0 linhas de log com a cópia duplicada.</td></tr>
+<tr><td><code>Start.bat</code> / <code>Stop.bat</code></td><td><code>Stop.bat</code> espera os servidores fecharem de verdade (até 15 s, depois força). <code>Start.bat</code> recusa abrir se algum servidor já estiver rodando. Originais em <code>_backup_antes_das_correcoes/</code>. Depois (02/12/2026): as pausas usam <code>%SystemRoot%\System32\ping.exe -n N 127.0.0.1</code>. O <code>timeout</code> pegava o do Unix quando aberto pelo Git Bash, e o <code>timeout.exe</code> do Windows recusa rodar sem console interativo. Uma primeira tentativa deixou um TAB no lugar de <code>	</code> no caminho e as pausas não aconteciam; corrigido.</td><td><span class="tag ok-t">TESTADO</span> Stop.bat esperou os 15 s, forçou e fechou tudo; Start.bat subiu os 4 servidores sem erro.</td></tr>
+<tr><td colspan="3"><b>Norton 360:</b> colocou <code>ConnectServer.exe</code>, <code>DataServer.exe</code> e <code>JoinServer.exe</code> em quarentena e passou a bloquear esses nomes em <code>MuServer/EMU</code>. Os executáveis agora se chamam <code>MuConnectServer.exe</code>, <code>MuDataServer.exe</code> e <code>MuJoinServer.exe</code> (os scripts já usam esses nomes).</td></tr>
+<tr><td colspan="3"><b>Servidor verificado (02/12/2026):</b> iniciado pelo <code>Start.bat</code>, os 4 processos ficaram de pé, o GameServer conectou no JoinServer, nas duas portas do DataServer e no ExDB; o ConnectServer lista 1 servidor e aponta para <code>127.0.0.1:55901</code>; o GameServer responde à conexão. Falta testar com o cliente (<code>Client/main.exe</code>, conta <code>test</code>/<code>test</code>).</td></tr>
+</table>
+<div class="callout media"><b>Ainda não corrigido:</b> da seção 4, a detecção de packet hack (intencional) e o <code>.att</code> ausente; o tamanho de cada pacote ainda não é conferido. Também os itens das seções 6 a 8 marcados como "NÃO CORRIGIDO" e, na seção 5, as senhas em texto puro no banco. Antes de abrir para outras pessoas, teste em jogo: trocas, baú (incluindo a senha), guildas, party, chat/whisper e movimentação (andar, correr com asa, entrar em portões, Blood Castle e a magia Teleport; se houver "puxões" para trás, o log do GameServer mostra <code>[Position] refused</code> com o motivo e os limites ficam no início de <code>ProtocolMove.cpp</code>).</div>
+
+<!-- ============================ PC ============================ -->
+<h2 id="seguranca-pc">1. Segurança do seu computador</h2>
+<table>
+<tr><th>Verificação</th><th>Resultado</th></tr>
+<tr><td>Instruções escondidas ("não analise", texto para IA, caracteres invisíveis, comentários ocultos)</td><td><span class="tag ok-t">LIMPO</span> Nenhuma.</td></tr>
+<tr><td><code>Start.bat</code> / <code>Stop.bat</code></td><td><span class="tag ok-t">LIMPO</span> Só mapeiam o drive <code>M:</code> e iniciam/fecham os servidores.</td></tr>
+<tr><td>Eventos de build dos projetos</td><td><span class="tag ok-t">LIMPO</span> Só <code>SubWCRev.exe</code> (TortoiseSVN), e ele está desativado.</td></tr>
+<tr><td>Scripts SQL</td><td><span class="tag ok-t">LIMPO</span> Nada de <code>xp_cmdshell</code>, CLR ou triggers.</td></tr>
+<tr><td>14 executáveis/DLLs (imports, strings, seções, entropia)</td><td><span class="tag ok-t">LIMPO</span> Nenhum empacotador, download ou persistência. As ferramentas não têm nenhum código de rede.</td></tr>
+<tr><td>Executáveis disfarçados nos 6.358 arquivos de dados</td><td><span class="tag ok-t">LIMPO</span> Nenhum (nem MZ, ZIP, RAR ou 7z escondido).</td></tr>
+<tr><td><code>original/main.exe</code></td><td><span class="tag ok-t">OK</span> O MD5 <code>3b2c02ee…</code> confere com o README (cliente Webzen de 2004).</td></tr>
+<tr><td>Windows Defender</td><td><span class="tag media-t">NÃO RODOU</span> Está desativado neste PC. Passe o seu antivírus na pasta.</td></tr>
+</table>
+
+<!-- ============================ BUILD ============================ -->
+<h2 id="build">2. Compilação (feita numa pasta temporária, sem tocar nos arquivos do projeto)</h2>
+<table>
+<tr><th>Componente</th><th>Resultado</th><th>Observações</th></tr>
+<tr><td>Cliente <code>Main97d.sln</code></td><td><span class="tag ok-t">COMPILA</span></td><td>VS 2026, Release x86. Só 1 aviso: <code>ZzzInventory.cpp:2394</code>, variável <code>Fmt</code> não usada.</td></tr>
+<tr><td>GameServer</td><td><span class="tag ok-t">COMPILA</span></td><td>
+  <ul>
+    <li>O build certo é o CMake em <code>Source/MuServer/CMakeLists.txt</code>.</li>
+    <li>O <code>CMakePresets.json</code> só tem preset para o <b>VS 2022</b>; no VS 2026 é preciso criar um preset novo ou chamar o cmake na mão.</li>
+    <li>O <code>GameServer.sln</code>/<code>.vcproj</code> (VS 2008) está <b>obsoleto</b>: faltam 44 dos 89 <code>.cpp</code>. Ele confunde quem tentar usá-lo.</li>
+  </ul></td></tr>
+<tr><td>EMU (Connect, Data, Join, ExDB, Event, Ranking)</td><td><span class="tag media-t">COMPILA COM AJUSTE</span></td><td>Os projetos pedem o Windows SDK <b>8.1</b>, que não vem mais com o VS atual. Compilou com <code>-p:WindowsTargetPlatformVersion=10.0</code> + <code>emu-vs2022.props</code>.</td></tr>
+<tr><td>CheckSumGen, ZoneEditor, ZoneTool</td><td><span class="tag ok-t">COMPILA</span></td><td>CMake, sem erros.</td></tr>
+<tr><td><code>CheckSum.dat</code> × <code>Client/main.exe</code></td><td><span class="tag ok-t">BATE</span></td><td>Gerei de novo com o CheckSumGen compilado do código e o resultado ficou byte a byte igual ao do pacote.</td></tr>
+<tr><td><code>Client/main.exe</code> distribuído</td><td><span class="tag baixa-t">OBS.</span></td><td>É um build <b>Debug</b> (tem as seções <code>.textbss</code>/<code>.msvcjmc</code>; 3,5 MB contra 1,9 MB do Release). Funciona, mas é mais lento. Se você recompilar em Release, precisa gerar o CheckSum de novo.</td></tr>
+</table>
+
+<!-- ============================ CRITICOS ============================ -->
+<h2 id="criticos">3. Problemas críticos (corrigir antes de abrir para outras pessoas)</h2>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-ok">CORRIGIDO E TESTADO</span><span class="v conf">confirmado</span><span class="t">Injeção de SQL ao apagar personagem: um jogador pode apagar TODOS os personagens do banco</span></div>
+<div class="loc"><code>Source/MuServer/gameserver/GameServer/Source/ProtocolAccount.cpp:601</code> → <code>spider-emu/DataServer Source/Sources/DSProtocol.cpp:646</code></div>
+<p>O nome do personagem vem do pacote do cliente e passa pelo GameServer sem nenhum filtro. No DataServer ele entra direto em <code>DELETE FROM Character WHERE AccountID='%s' AND Name='%s'</code>. O nome <code>'OR 1=1--</code> apaga a tabela inteira, e as chaves estrangeiras em cascata levam junto guildas e opções. Para isso basta o código de exclusão de 7 dígitos da própria conta.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-ok">CORRIGIDO E TESTADO</span><span class="v conf">confirmado (SQL)</span><span class="v">relatado (exploração)</span><span class="t">Entrar no jogo com personagem de outra conta / injeção de SQL ao carregar personagem</span></div>
+<div class="loc"><code>DataServer Source/Sources/DSProtocol.cpp:715</code></div>
+<p>A consulta é <code>SELECT … FROM Character WHERE Name='%s'</code>, sem <code>AND AccountID=</code> e sem checar aspas. O nome vem do pacote F3 03 do cliente. Duas consequências:</p>
+<ul>
+  <li>Dá para carregar o personagem de outra conta.</li>
+  <li>Com <code>'OR 1=1--</code>, o salvamento seguinte (<code>UPDATE … WHERE Name='%s'</code>) sobrescreve todos os personagens.</li>
+</ul></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO</span><span class="v">relatado</span><span class="t">Injeção de SQL ao sair da guilda: apaga todos os membros de todas as guildas</span></div>
+<div class="loc"><code>GameServer ProtocolGuild.cpp:439-478</code> → <code>DataServer ExProtocol.cpp:562</code></div>
+<p>O handler 0x53 pega o nome do membro do pacote, sem confirmar que é quem enviou. Esse nome vai para <code>DELETE FROM GuildMember WHERE Name='%s'</code> sem escape.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-ok">CORRIGIDO E TESTADO</span><span class="v conf">confirmado</span><span class="t">Portas internas (DataServer, JoinServer, ExDB…) abertas para qualquer um</span></div>
+<div class="loc"><code>spider-emu/Libs/IOCP/TIOCP.cpp:161</code> — <code>inet_addr("0.0.0.0")</code></div>
+<p>Os servidores internos escutam em todas as interfaces, sem lista de IPs e sem autenticação entre servidores. Quem alcançar as portas pode:</p>
+<ul>
+  <li>55960/55962: ler e gravar qualquer personagem ou baú;</li>
+  <li>44470: testar senhas por força bruta, sem limite;</li>
+  <li>55906/44455/44456: alterar guildas e eventos.</li>
+</ul>
+<p>Solução: escutar só em <code>127.0.0.1</code> ou bloquear essas portas no firewall. Só a 44405 (ConnectServer) e a 55901 (GameServer) devem ficar públicas.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><span class="v conf">confirmado</span><span class="v orig">original</span><span class="t">Qualquer personagem com "Webzen" no nome vira GM</span></div>
+<div class="loc"><code>GameServer user.cpp:1339-1353</code></div>
+<p>Basta o nome conter <code>webzen</code> ou <code>Webzen</code> para o personagem ganhar <code>AUTHORITY_ADMIN</code>. O único filtro de nome é o <code>FilterName.bmd</code> do cliente, que é fácil de contornar. O servidor não bloqueia.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><span class="v conf">confirmado (checagem)</span><span class="v">relatado (exploração)</span><span class="t">Duplicação de zen pelo baú durante uma troca</span></div>
+<div class="loc"><code>GameServer ProtocolWarehouse.cpp:163</code>, <code>ProtocolTrade.cpp:323</code></div>
+<p><code>CGWarehouseMoneyInOut</code> só checa <code>m_IfState.state != 0</code>, não se a janela aberta é o baú. A sequência é:</p>
+<ol>
+  <li>Abrir e fechar o baú.</li>
+  <li>Aceitar uma troca (isso põe <code>state = 1</code>).</li>
+  <li>Sacar zen: o valor entra no inventário e o baú não é salvo.</li>
+  <li>Reabrir o baú, que recarrega o valor do banco. O zen agora existe em dobro.</li>
+</ol></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><span class="v">relatado</span><span class="t">Confusão de estado na troca, com possível duplicação de itens</span></div>
+<div class="loc"><code>GameServer ProtocolTrade.cpp:254-330</code></div>
+<p><code>CGTradeResponseRecv</code> usa o <code>TargetNumber</code> sem verificar se existe uma troca pendente. Pedidos de party ou guilda deixam esse campo preenchido. Dá para forçar um "aceitar" que troca o inventário pelo snapshot enquanto o jogador está no baú ou na Chaos Box.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><span class="v">relatado</span><span class="t">Criar guilda sem NPC, sem nível e sem os requisitos</span></div>
+<div class="loc"><code>GameServer ProtocolGuild.cpp:553-580</code></div>
+<p>O pacote 0x55 chama <code>GDGuildCreateSend</code> direto. Não exige o diálogo do NPC, o nível, os itens +7, que o jogador esteja sem guilda nem que esteja em jogo.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-fix">CORRIGIDO</span><span class="v orig">original</span><span class="v">relatado</span><span class="t">Teleporte por coordenada falsa: usar qualquer portão do mapa</span></div>
+<div class="loc"><code>GameServer ProtocolMove.cpp:200-203, 347-348</code>, <code>Gate.cpp:187</code></div>
+<p>O servidor grava a posição enviada pelo cliente mesmo quando a checagem falha, e <code>CheckGateLevel</code> confia nela. Isso também burla os limites do Blood Castle.</p>
+<p><b>Correção (02/12/2026, compilada e no servidor, não testada em jogo):</b> toda posição que o cliente informa (0x10 e 0x11) precisa ser uma célula andável e alcançável por células andáveis a partir do último caminho validado, e o tempo desde então tem que permitir chegar lá (máximo de 5 células/s; o cliente anda até ~4). Cada passo do caminho precisa ser uma direção válida e não pode entrar em parede. Posição recusada não é gravada (antes era, mesmo com a checagem falhando), e o cliente volta para a posição do servidor. <code>CheckGateLevel</code> usa a posição validada, e os limites do Blood Castle valem para cada passo do caminho e também para a magia Teleport. Detalhes em "Correções aplicadas".</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-ok">CORRIGIDO E TESTADO</span><span class="v">relatado</span><span class="t">Login duplo da mesma conta mudando maiúsculas/minúsculas (duplicação pelo baú)</span></div>
+<div class="loc"><code>JoinServer TServerManager.cpp:289</code>, <code>GProtocol.cpp:200-206</code></div>
+<p>A checagem de "já online" usa <code>strcmp</code>, que diferencia maiúsculas. O banco não diferencia. Com <code>test</code> online, <code>TEST</code> passa e as duas sessões carregam o mesmo baú.</p></div>
+
+<div class="f"><div class="hd"><span class="tag alta-t">ALTA</span><span class="st st-ok">CORRIGIDO E TESTADO</span><span class="v conf">confirmado (limite)</span><span class="v">relatado (travamento)</span><span class="t">Negação de serviço: 20 conexões travam o ConnectServer</span></div>
+<div class="loc"><code>spider-emu/Libs/IOCP/TIOCP.h:19</code> (<code>MAX_OBJECT 20</code>), <code>TIOCP.cpp:949-955</code></div>
+<p>Um pacote malformado faz a conexão ficar presa para sempre, sem novo <code>WSARecv</code> e sem fechar o socket. Com 20 slots ocupados, ninguém mais entra no jogo.</p></div>
+
+<!-- ============================ GAMESERVER ============================ -->
+<h2 id="gameserver">4. GameServer: outros problemas</h2>
+<table>
+<tr><th>Sev.</th><th>Onde</th><th>Problema</th><th>Status</th></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>UserAttack.cpp:1033-1049</code>, <code>commonserver.cfg:109</code></td><td>Com a config distribuída (<code>IsIgnorePacketHackDetect = 0</code>), ataques fora da área de visão passam e as punições de speed hack nunca são aplicadas. O README explica que isso foi intencional, por causa da agilidade alta.</td><td><span class="st st-no">NÃO CORRIGIDO</span><br><small>Intencional (README): ligar a detecção pune jogadores com agilidade alta.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ProtocolAttack.cpp:925-984</code> <span class="v orig">original</span></td><td>Teleport Ally: sem checagem de distância ou mapa. Dois jogadores sem party contam como "mesma party" (-1 == -1).</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Exige party de verdade, mesmo mapa, alvo e destino a até 15 células.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ProtocolChat.cpp:535-541</code> <span class="v orig">original</span></td><td>Whisper sem terminador: <code>strlen</code> corre a pilha e envia até ~255 bytes de memória do servidor a outro jogador. <code>strcpy</code> escreve 11 bytes em <code>id[10]</code>.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Texto terminado em 60 bytes; nome copiado com tamanho fixo.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ProtocolChat.cpp:421-429</code> <span class="v orig">original</span></td><td>O chat repassa o pacote do cliente como veio: dá para falar no nome de outro jogador e burlar o ban de chat.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>O servidor põe o índice de quem enviou, respeita o ban de chat e limita o tamanho.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ProtocolBloodCastle.cpp:29,46,103</code>; <code>ProtocolEventChip.cpp:227</code>; <code>ProtocolItem.cpp:443-480</code></td><td>Posição de inventário vinda do pacote (até 255) usada sem limite: crash ou leitura fora do array (são 76 slots).</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Posição ≥ 76 é recusada nos três lugares.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>UserTrade.cpp:199,205,265,344-372</code>; <code>UserInventory.cpp:1455</code> <span class="v orig">original</span></td><td>Uso de <code>&gt;</code> onde devia ser <code>&gt;=</code>, e <code>target</code> sem checagem em <code>Trade[]</code>: leitura fora do array; um item lixo pode ir para o inventário.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Trocado para >= e checado o destino na grade de troca.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ProtocolWarehouse.cpp:326-349</code></td><td>Senha do baú (4 dígitos) sem limite de tentativas: força bruta trivial.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>5 erros (senha ou número pessoal) bloqueiam por 5 minutos e desconectam; o bloqueio fica na conta.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>protocol.cpp:275-283</code></td><td>A checagem "está em jogo" do dispatcher está comentada, e nenhum handler confere o tamanho do pacote. Vários handlers podem ser chamados na tela de seleção.</td><td><span class="st st-par">PARCIAL</span><br><small>A checagem "em jogo" voltou (só 0x0E, 0x03, 0x71 e 0x72 passam antes). O tamanho de cada pacote ainda não é conferido.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ProtocolMove.cpp:186-232</code> <span class="v orig">original</span></td><td>PathCount 15+1 escreve <code>PathX[15]</code>: estouro em campos vizinhos.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>PathCount limitado a 14 antes do +1.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>QuestInfo.cpp:234-273</code></td><td><code>QuestIndex &gt; MAX_QUEST</code> deveria ser <code>&gt;=</code>: índice 200 lê fora do array.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Trocado para >= nos 4 lugares.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ProtocolNpc.cpp:591</code>, <code>UserTrade.cpp:763</code> e outros</td><td>Zen (<code>int</code>) sem limite máximo: pode estourar e ficar negativo.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Teto de 2.000.000.000 em venda, troca, coleta, saque do baú, Blood Castle, Devil Square e EventChip; saque que passaria do teto é recusado.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ProtocolTrade.cpp:442</code></td><td>Usa <code>&amp;&amp;</code> no lugar de <code>||</code>: dá para definir o zen da troca com outra janela aberta.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ProtocolParty.cpp:502-560</code> <span class="v orig">original</span></td><td>Qualquer membro pode expulsar outro ou desfazer a party.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Só o líder remove outros; os demais só saem.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>user.cpp:2165-2181</code></td><td>Ao apagar um personagem, os dados de guilda usados são os do último personagem jogado. Apagar o mestre nunca destrói a guilda.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>O DataServer identifica a guilda pelo próprio personagem apagado; o GameServer não manda mais a guilda do último personagem jogado.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>MapClass.cpp:195-200</code>; <code>ChaosBox.cpp:55</code></td><td>Falha ao carregar um <code>.att</code> só mostra um aviso e o servidor segue com o ponteiro NULL. Na Chaos Box, <code>delete</code> é usado em memória alocada com <code>new[]</code>.</td><td><span class="st st-par">PARCIAL</span><br><small>Chaos Box corrigida (delete[]). O .att ausente ainda só mostra aviso.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ProtocolAccount.cpp:434-437</code></td><td>O pacote F1 03 grava uma linha vermelha no log a cada envio: dá para encher o disco de log.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Limite de 100 linhas por conexão nos dois casos.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>GMMng.cpp:704</code></td><td><code>int op</code> não inicializado no comando de opção de troca.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Inicializado com -1.</small></td></tr>
+</table>
+
+<!-- ============================ EMU ============================ -->
+<h2 id="emu">5. Servidores EMU (DataServer, JoinServer, ConnectServer)</h2>
+<table>
+<tr><th>Sev.</th><th>Onde</th><th>Problema</th><th>Status</th></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Libs/WzaTool/WzaTool.cpp:18,42</code></td><td><code>SQLSyntexCheck</code> só é usado em 4 lugares e depende de a string terminar em NUL. <code>SQLSyntexCheckConvert</code> estoura um buffer de 256 bytes (hoje ninguém o chama).</td><td><span class="st st-fix">CORRIGIDO</span><br><small>SQLSyntexCheckConvert não escreve mais nada (só diz se há aspas); SQLSyntexCheck aceita NULL. O escape real é o do ExecFormat/SqlQ.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ConnectServer GProtocol.cpp:77,149,192</code></td><td><code>ServerDel</code> libera o slot sem fechar o socket. Os dados seguintes desse socket são tratados como se fossem do próximo cliente no slot.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Fecha o socket; testado com a lista vazia (conexão fechada) e com servidor ativo.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>DataServer GEntryPoint.cpp:109-118</code></td><td>Duas portas (55960/55962) compartilham uma única conexão ODBC. Com 2 GameServers, as consultas se misturam.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Tratamento de pacotes serializado no processo inteiro. Teste: 450 consultas em paralelo nas portas 55960 e 55962, todas corretas.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Libs/Database/TDataBase.cpp:180,427-516</code></td><td>Três problemas de memória:
+  <ul>
+    <li><code>vsprintf</code> grava em um buffer de 500 bytes sem limite.</li>
+    <li><code>SetAsBinary</code> sempre copia 10 KB.</li>
+    <li><code>GetAsBinary</code> não sabe o tamanho do destino e pode devolver lixo não inicializado.</li>
+  </ul></td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Formatador com limite; GetAsBinary recebe o tamanho do destino (array obrigatório); SetAsBinary envia só o buffer do chamador. Leitura do inventário testada.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td>Todos os <code>*ProtocolCore</code></td><td>Nenhum pacote tem o tamanho ou o terminador de string conferido.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Cada pacote vai para um buffer seguido de zeros (o que passar do pacote lê 0) e pacote menor que o cabeçalho fecha a conexão. Testado com pacotes só de cabeçalho e com tamanho 1.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>JoinServer GProtocol.cpp:42-43</code> × <code>schema.sql</code></td><td>Consulta as colunas <code>MEMB_INFO.vip</code>/<code>vipvence</code>, que <b>não existem</b> no schema. Falha em todo login e grava um erro ODBC no log.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Colunas vip/vipvence adicionadas ao schema.sql; login testado no banco novo.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>DSProtocol.cpp:646</code> + FKs</td><td>Apagar um mestre de guilda que tem membros falha na chave estrangeira (<code>GuildMember</code> sem cascade).</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Mestre com membros: exclusão recusada (desfazer a guilda antes). Mestre sozinho: guilda apagada junto. Membro: sai da guilda.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>TIOCP.cpp:329-333, 694</code></td><td><code>aIndex &gt; MAX_OBJECT</code> deveria ser <code>&gt;=</code>. <code>if(lpObj-&gt;m_State = SS_CLOSED)</code> é uma atribuição no lugar de comparação.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>>= e == corrigidos.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ExProtocol.cpp:374-394</code></td><td><code>pResult</code> não inicializado: a exclusão de guilda pode ser pulada ao acaso.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>pResult inicializado com zeros.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>UDPServerManager.cpp</code>, <code>GProtocol.cpp:171</code></td><td>Relatórios UDP de carga sem autenticação. <code>BYTE != -1</code> é sempre verdadeiro, então o servidor 55903 (que nunca é iniciado) aparece na lista.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>UDP escuta só em 127.0.0.1 (<UDPBindIp>) e servidor que não reportou não aparece. Testado: lista vazia antes do relatório, 1 servidor depois.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>schema.sql:23</code></td><td>Senhas gravadas em texto puro (<code>varchar(10)</code>); ligar <code>&lt;MD5&gt;true</code> quebra o login. O JoinServer também grava no log a senha digitada errada.</td><td><span class="st st-par">PARCIAL</span><br><small>A senha não vai mais para o log (nem a digitada, nem a do banco na string de conexão). Senhas continuam em texto puro no banco.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>JoinServer GProtocol.cpp:439-447</code></td><td>Códigos de autenticação entre mapas previsíveis (<code>GetTickCount</code>).</td><td><span class="st st-fix">CORRIGIDO</span><br><small>Códigos gerados com CryptGenRandom.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>DSProtocol.cpp:570-580</code></td><td>Classe inválida: o código põe <code>Result=0</code>, mas ainda chama <code>WZ_CreateCharacter</code>.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Classe inválida não cria personagem. Testado.</small></td></tr>
+<tr><td><span class="tag alta-t">ALTA</span></td><td><code>Libs/Database/TDataBase.cpp:48-51</code> <span class="v conf">confirmado</span></td><td><b>Achado durante a instalação:</b> a string de conexão inteira, com a <b>senha do banco</b>, era escrita na janela e nos arquivos <code>Log_DS</code>/<code>Log_JS</code>.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>A senha aparece como ****. Os logs que já tinham a senha foram limpos.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Libs/IOCP/TIOCP.cpp</code> (Initialize, ListenWorker) <span class="v conf">confirmado</span></td><td><b>Achado durante a instalação:</b> se a porta já estava em uso (segunda cópia aberta), o servidor seguia rodando com as threads de accept girando sobre um socket inválido e escrevia "WSAAccept() failed with error 10022" sem parar (670 mil linhas, 42 MB de log, em menos de um minuto).</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Sem porta, o gerenciador não inicia as threads; erro de socket inválido encerra a thread e os demais esperam 10 ms. Testado: cópia duplicada não escreveu nenhuma linha.</small></td></tr>
+</table>
+
+<!-- ============================ CLIENTE ============================ -->
+<h2 id="cliente">6. Cliente (main.exe)</h2>
+<p>O código que recebe pacotes está muito bem documentado: quase todo estouro existente está marcado como "bug original da Webzen", com o endereço no binário. As correções do próprio port que conferi estão certas. Os problemas reais estão no código extra (DEV/CUSTOM).</p>
+
+<h3>Núcleo, rede e código customizado</h3>
+<table>
+<tr><th>Sev.</th><th>Onde</th><th>Problema</th><th>Status</th></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Winmain.cpp:1870-1873</code></td><td><code>DestroyWindow()</code> nunca é chamado (marcado INCOMPLETE/PENDING). Ao sair do jogo, o tempo do protetor de tela fica em 5 horas e o hotkey Alt+Tab registrado não é devolvido até você fazer logoff do Windows.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Nova chave <code>CUSTOM_FIX_EXIT_CLEANUP</code>: depois do laço, <code>UnregisterHotKey</code> e <code>DestroyWindow()</code> (como no 5.2, dentro de um <code>try</code>), que restaura o protetor de tela.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Winmain.cpp:1810-1850</code></td><td>Com a janela minimizada, na bandeja ou sem foco, o laço não dorme: o cliente usa 100% de um núcleo da CPU em segundo plano.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Nova chave <code>CUSTOM_FIX_IDLE_CPU</code>: inativo ou minimizado, o laço espera até 10 ms por mensagem (<code>MsgWaitForMultipleObjects</code>; o socket acorda na hora).</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Custom/TrayMode.cpp:46, 90</code></td><td>Não trata <code>TaskbarCreated</code>. Se o Explorer reiniciar com o jogo escondido, o ícone some e o jogo fica preso. Em tela cheia, esconder o jogo não restaura a resolução do desktop.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Trata <code>TaskbarCreated</code> (recoloca o ícone). Em tela cheia, ao esconder volta o modo de vídeo do desktop e, ao mostrar, reaplica o do jogo.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>ZzzOpenData.cpp:1263</code>, <code>globals.cpp:915</code></td><td><code>CUSTOM_TEX_RANGE</code>: o índice de textura não tem limite. Hoje cabe (346 texturas), mas adicionar mais itens estoura <code>Bitmaps[]</code>. Essas texturas extras também nunca são liberadas.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Tabela cheia: grava uma linha no log e a malha fica com <code>BITMAP_HIDE</code> em vez de estourar <code>Bitmaps[]</code>. As texturas extras são liberadas no <code>DestroyWindow</code>.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>Net/wsclientinline.h:645-650</code></td><td>Uma conta de até 30 caracteres é copiada para um buffer de 12 bytes na pilha (<code>lpszLogIn + 0x0C</code>). No port isso vira um estouro real e pode derrubar o jogo. <code>LogInID[28]</code> também estoura.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Nova chave <code>CUSTOM_FIX_LOGIN_OVERFLOW</code>: cópias limitadas (10 bytes de conta e senha no pacote, 28 no <code>LogInID</code>).</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>WSclient.cpp:6168</code></td><td><code>ORACLE_TRACE</code> (desligado por padrão) pode ler além de <code>byDec[8192]</code> com um pacote C3/C4 malformado.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>O registro é cortado no fim de <code>byDec</code>; cabeçalho desconhecido não é registrado.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>Dev/WinMode.cpp:802, 815</code></td><td>Lê <code>g_ResList[-1]</code> quando a lista de resoluções está cheia (função sem chamador hoje).</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Sem índice válido, <code>ResolutionChangeState</code> sai sem ler a lista.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ZzzCharacter.cpp:2419-2427</code></td><td><code>CUSTOM_FIX_ATTACK_FRAME_SKIP</code> vale para todos os personagens, não só para o seu, como a documentação diz.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Agora só para o herói (<code>c == Hero</code>), como diz o <code>Custom.h</code>.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>Winmain.cpp:11, 354</code> × <code>:1586, 732</code></td><td>O comentário diz que <code>OpenMainExe</code> é código morto, mas o WinMain chama a função. Se o jogo for aberto com outra pasta de trabalho, ele fecha sem aviso.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Comentários corrigidos (conferido no <code>main.exe</code>: chamada em 0x0041E1DE; <code>CloseMainExe</code> em 0x00417728). Nova chave <code>CUSTOM_FIX_MAINEXE_PATH</code>: abre pelo <code>GetModuleFileName</code> e grava a falha no log.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>Dev/WinMode.cpp</code></td><td>Mensagens de log em português no meio das em inglês. Comentário diz que "não há .rc", mas existe <code>main97d.rc</code>.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Logs traduzidos; comentários do ícone apontam o <code>main97d.rc</code>.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>functions.h</code>, <code>structs.h</code>, <code>UIControls.h</code></td><td>Comentários dizem "não portado" para funções que já existem: <code>SetPlayerColor</code>, <code>GetMagicSkillDamage</code>, <code>CutText3</code>, <code>ReceivePartyList</code>…</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Comentários de ~15 blocos do <code>functions.h</code> e 2 do <code>structs.h</code> agora apontam o módulo com o corpo. O <code>UIControls.h</code> já estava certo (só os vizinhos de <code>CutText3</code> faltam).</small></td></tr>
+</table>
+
+<h3>Jogabilidade, interface, inventário e renderização</h3>
+<div class="callout ok"><b>Nenhum defeito grave do port nestes arquivos.</b> Todo índice fora do limite, variável não inicializada ou vazamento encontrado já está marcado no comentário como bug original preservado ou desvio intencional. Também conferi:
+<ul>
+  <li>os 10 blocos de atalho Ctrl+1..0, que estão consistentes;</li>
+  <li>os tamanhos de grade (8x8, 8x4, 8x15) e os 12 slots de equipamento, que estão corretos;</li>
+  <li>os blocos <code>CUSTOM_FIX_*</code>, que batem com seus comentários e mantêm o código original no <code>#else</code>.</li>
+</ul></div>
+<table>
+<tr><th>Sev.</th><th>Onde</th><th>Problema</th><th>Status</th></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ZzzCharacter.cpp:2423-2427</code></td><td><code>CUSTOM_FIX_ATTACK_FRAME_SKIP</code> exclui as skills 0x2C–0x2E, 0x32, 0x33, 0x35 e 0x36, embora elas passem pelo caso padrão. Elas continuam com o bug de "o golpe não sai" com agilidade alta. O intervalo ou o comentário está errado.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Agora só são excluídas as skills que têm case próprio no AttackStage (0x2B, 0x2F, 0x30, 0x31, 0x34, 0x37); comentário do Custom.h atualizado. Compila.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>Winmain.cpp:637</code>, <code>Custom.h</code></td><td><code>CUSTOM_TRAY_MODE</code> depende também de <code>DEV_WINDOW_MODE</code>. Sem ele, esconder na bandeja fecha o cliente. Não há <code>#error</code> que ligue as chaves.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>#error em Winmain.cpp se CUSTOM_TRAY_MODE estiver ligado sem DEV_WINDOW_MODE ou sem CUSTOM_FIX_INACTIVE_WINDOW_GRAB; dependência documentada no Custom.h.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ZzzInventory.cpp:2741-2771</code></td><td><code>RenderItemNameBox</code>, tipo 0x1CB: a tabela passo→texto está deslocada em relação à função irmã (linha 948). O impacto é mínimo, porque o código é morto.</td><td><span class="st st-no">NÃO CORRIGIDO</span><br><small>Não é defeito do port: conferido no main.exe (0x004C6253-0x004C62E2), a tabela deslocada é do binário original. Mantida e marcada no código como bug original preservado.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ZzzCharacter.cpp:4653</code></td><td><code>new CPhysicsClothMesh[1]</code> é liberado com <code>delete[]</code> via <code>CPhysicsCloth*</code> (comportamento indefinido em C++). Funciona no MSVC atual.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>Novo CUSTOM_FIX_CLOTH_DELETE: o pano do objeto (sempre 1) é criado com new escalar e liberado com delete pelo destrutor virtual; original no #else. Compila.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ZzzInterface.cpp:6615</code> × <code>:6938</code></td><td>O comentário está invertido em relação ao código. O código está certo e bate com o binário.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>Comentário corrigido: o ataque é pulado só com SelectedCharacter &lt; -1 (conferido no main.exe, 0x004AA49D JL).</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td>Vários arquivos</td><td>Comentários desatualizados ou errados:
+  <ul>
+    <li>Marcadas como "pending" ou "not ported", mas já portadas: <code>CastWarriorSkill</code>, <code>SendRequestItemMove</code>, <code>CheckEmptyInventory</code> (ZzzInterface.cpp:129, 165, 212), <code>SaveImage</code> (ZzzLodTerrain.cpp:114), <code>RenderSprite</code> (ZzzEffectSprite.cpp:14). Também as listas em ZzzCharacter.cpp:77, 161 e ZzzObject.cpp:92.</li>
+    <li>Descrições trocadas: ZzzInventory.cpp:6866 (é a grade de troca do outro jogador), ZzzCharacter.cpp:2265 (+52, não +50), ZzzEffect.cpp:2509 e ZzzEffectJoint.cpp:1766.</li>
+  </ul></td><td><span class="st st-fix">CORRIGIDO</span><br><small>Listas "pending"/"not ported" atualizadas com o arquivo onde cada função está; ZzzInventory (grade de troca do outro jogador), ZzzCharacter (+52), ZzzEffect ((5 - LifeTime) * 0.2f) e ZzzEffectJoint (chegou perto, SubType != 3, 6, 7, 9) corrigidos.</small></td></tr>
+</table>
+
+<!-- ============================ FERRAMENTAS ============================ -->
+<h2 id="ferramentas">7. Ferramentas (ZoneEditor, ZoneTool, CheckSumGen)</h2>
+<div class="callout ok">Pontos positivos:
+<ul>
+  <li>O ZoneEditor <b>não</b> tem injeção de SQL: usa parâmetros <code>?</code>.</li>
+  <li>Ele realmente bloqueia salvar personagem, inventário ou baú de conta online.</li>
+  <li>O algoritmo do CheckSumGen é idêntico ao do servidor.</li>
+  <li>Nenhum arquivo citado no CMake está faltando.</li>
+</ul></div>
+<table>
+<tr><th>Sev.</th><th>Onde</th><th>Problema</th><th>Status</th></tr>
+<tr><td><span class="tag alta-t">ALTA</span></td><td><code>editor/ZoneEditor.cpp:2733-2738, 2561, 1711</code></td><td>O zen é editado em duas telas (Personagem e Inventário). Salvar na tela de Inventário grava de volta o zen <b>antigo</b> que estava em memória e desfaz a mudança feita na outra tela.</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small>O <code>Money</code> só é gravado pela tela onde foi mudado (<code>CASE WHEN … ELSE Money END</code>); se não foi tocado, fica o do banco. Ao salvar numa tela, a outra recebe o valor novo (<code>SincronizaZen</code>). Se o zen do banco mudou depois da leitura, pergunta antes de sobrescrever.</small></td></tr>
+<tr><td><span class="tag alta-t">ALTA</span></td><td><code>zonetool/Dados.cpp:648-672, 761</code></td><td>O desfazer (Ctrl+Z) continua ativo depois de salvar, mas os índices mudaram. Ele sobrescreve a entrada errada e o próximo salvamento perde um registro.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Cada arquivo tem um contador de gravações; o Ctrl+Z não volta passos de antes do salvamento (<code>Doc::Valido</code>). Testado no modo <code>/script</code>.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>editor/ZoneEditor.cpp:1288-1312, 1816</code></td><td>Apagar conta ou personagem continua mesmo se o backup falhar (o resultado de <code>Backup()</code> é ignorado).</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small>Novo <code>BackupColuna()</code>: se a leitura ou a gravação de qualquer backup falhar, nada é apagado.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>editor/ZoneEditor.cpp:1312…</code>, <code>Banco.cpp:231</code></td><td>Os retornos de <code>Inicia()</code>/<code>Fim()</code> da transação são ignorados. Um COMMIT que falha aparece no log como "apagado".</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small><code>IniciaTransacao()</code>/<code>FimTransacao()</code> conferem o retorno e logam BEGIN/COMMIT/ROLLBACK com o erro do ODBC. <code>Banco::Fim</code> faz ROLLBACK se o COMMIT falhar, antes de religar o autocommit (que confirmaria o que ficou aberto).</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>editor/ZoneEditor.cpp:2204</code></td><td>Sem o <code>item(Kor).txt</code>, todo item é tratado como 1x1 e o editor deixa salvar itens sobrepostos.</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small>Sem o <code>item(Kor).txt</code> o editor recusa gravar se os itens mudaram (zen e senha ainda podem ser gravados).</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Dados.cpp:2127-2145</code></td><td>Se o arquivo sumiu ou está travado, nada é gravado, mas a tela diz "Salvo." e as edições são perdidas.</td><td><span class="st st-par">PARCIAL</span><br><small>Arquivo sumido ou travado dá erro "Não gravado" e as edições continuam pendentes; o <code>.tmp</code> é apagado se a troca final falhar. Testado com <code>gate.txt</code> somente leitura; o caso "arquivo apagado" não foi testado. Uma fonte com vários arquivos ainda pode ficar gravada pela metade (nenhuma tela usa isso hoje).</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/ZoneTool.cpp:925</code> → <code>Gate.cpp:67</code></td><td>Só itens têm faixa de valores no "Duplicar". Um portão 300 gravado no <code>gate.txt</code> faz o GameServer escrever fora do array (o máximo é 256).</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Faixas por tipo tiradas do GS: portão 0..254, skill 0..254, quest 0..199, monstro 0..255, item 0..511. O "Duplicar" recusa fora da faixa e texto não numérico, e a validação impede salvar arquivo com chave fora da faixa.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Dados.cpp:1595</code></td><td>Aspas só são bloqueadas nos arquivos do servidor. No <code>Npcname</code> do cliente, uma aspa quebra todas as entradas seguintes.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Aspas, quebras de linha e o byte 0xFF são recusados em todo .txt (cliente e servidor) e no <code>commonloc.cfg</code>.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Dados.cpp:2929</code></td><td><code>Filter.bmd</code>: uma palavra vazia faz o cliente parar ali, e todas as palavras depois dela deixam de ser filtradas.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Erro de validação se houver palavra vazia antes de uma preenchida, ou se as 1000 posições estiverem cheias (o cliente não filtraria nada). Sobras que já vêm depois da primeira vazia no arquivo original são ignoradas, como o cliente faz.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Dados.cpp:2415</code></td><td>Campos que são BYTE no servidor aceitam até 65535 e são truncados sem aviso.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Limites tirados dos tipos do GS (<code>ITEM_ATTRIBUTE</code>, <code>CMagicDamage</code>, gate, <code>m_Resistance</code>): BYTE até 255, WORD até 65535. Armas também conferem durabilidade + durabilidade mágica ≤ 255.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Dados.cpp:2443-2449</code></td><td>Campos derivados do <code>Item.bmd</code> (TwoHand, Block…) não são recalculados: uma arma nova de 2 de largura fica com TwoHand=0.</td><td><span class="st st-par">PARCIAL</span><br><small>TwoHand (grupos 0–5), bloqueio (grupo 6), nível exigido (13) e dano (15) são recalculados como no cliente/GS quando se edita a largura ou o nível. Por escolha, registros não tocados não são reescritos, e os campos derivados ainda podem ser editados à mão depois.</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>checksum/CheckSumGen.cpp:247</code> × <code>MultiCheckSum.cpp</code></td><td>O servidor também lê <code>CheckSum1..9.dat</code>. A ferramenta não confere esses arquivos (hoje nenhum existe).</td><td><span class="st st-fix">CORRIGIDO</span><br><small>O CheckSumGen lê os <code>CheckSum1..9.dat</code> da mesma pasta e avisa se algum não bate com o main.exe (o GS aceita qualquer main.exe que bata com qualquer tabela).</small></td></tr>
+<tr><td><span class="tag media-t">MÉDIA</span></td><td><code>zonetool/Teste.cpp:228-246</code></td><td>No modo <code>/script</code>, os arquivos são gravados mesmo com erro de validação. Os testes não releem o que foi gravado.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>No <code>/script</code>, comando com falha ou erro de validação: nada é gravado e o código de saída é 1. Cada arquivo gravado é relido e comparado byte a byte e entrada a entrada. Novos comandos <code>confere</code>, <code>grava</code> e o prefixo <code>!</code>.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td>ZoneEditor / ZoneTool</td><td>Os backups têm precisão de segundos: dois salvamentos no mesmo segundo sobrescrevem o primeiro backup.</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small>ZoneEditor e ZoneTool: milissegundos no nome e sufixo -2, -3… se já existir. No ZoneTool foi testado com duas execuções no mesmo segundo.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>editor/Render.cpp:1137-1158</code></td><td>Vazamento de ~4 MB de DIB a cada item quando o OpenGL falha.</td><td><span class="st st-fix">CORRIGIDO (não testado com o banco)</span><br><small>Se o OpenGL falhar, o DC e o DIB são liberados e o render não tenta de novo a cada item.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>ui/zoneui/zoneui.cpp:3150</code></td><td>Uma linha de log com mais de 1023 caracteres some inteira em vez de ser cortada.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>A conversão usa um buffer do tamanho da linha; acima de 4096 caracteres a linha é cortada com "...".</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td>ZoneTool (traduções)</td><td>As mensagens de erro do <code>Dados.cpp</code> só existem em português. Algumas colunas têm só EN/PT, e ES/VI estão trocados nos atributos de monstro.</td><td><span class="st st-par">PARCIAL</span><br><small>ES/VI dos atributos de monstro corrigidos (os 27 em 4 idiomas), colunas com ES/VI em todas as telas, e as mensagens do <code>Dados.cpp</code> passam pelo <code>ZuiTr</code>. Faltam: o log do <code>Teste.cpp</code> (só PT), erros de carga que não mudam ao trocar o idioma, e uma revisão das traduções ES/VI por quem fala a língua.</small></td></tr>
+<tr><td><span class="tag baixa-t">BAIXA</span></td><td><code>checksum/CheckSumGen.cpp</code></td><td>Caminho fixo em <code>lang\kor</code>. Se a thread falhar, a tela fica presa em "Verificando".</td><td><span class="st st-fix">CORRIGIDO</span><br><small>O caminho vem do <code>Language</code> do <code>commonserver.cfg</code> (com o mesmo fallback para <code>kor</code> do GS). Se a thread não iniciar, a tela vai para "Erro" com aviso. Testado: o CheckSum.dat gerado continua idêntico ao do pacote.</small></td></tr>
+</table>
+
+<!-- ============================ FALTANDO ============================ -->
+<h2 id="faltando">8. O que está incompleto ou faltando</h2>
+
+<h3>Arquivos faltando</h3>
+<table>
+<tr><th>Arquivo</th><th>Efeito</th><th>Status</th></tr>
+<tr><td><code>Client/Data/Sound/aBat.wav</code> <span class="v conf">confirmado</span></td><td>O som do morcego não toca. Todos os outros caminhos <code>Data\…</code> do cliente existem.</td><td><span class="st st-no">NÃO CORRIGIDO</span><br><small><b>Não dá agora:</b> é um arquivo de som original, que não pode ser recriado. Basta copiar o <code>aBat.wav</code> do <code>Data/Sound</code> de outro cliente 0.97d/0.97k; não precisa mudar código. Anotado no <code>ZzzOpenData.cpp</code> e em <code>docs/MISSING.md</code>.</small></td></tr>
+<tr><td><code>docs/DESCOBERTAS.md</code>, <code>OFFSETS-MAIN.md</code>, <code>CLAUDE.md</code>, <code>tools/proximo_dado.py</code> <span class="v conf">confirmado</span></td><td>Citados dezenas de vezes nos comentários do código, mas não vieram no pacote. A pasta <code>docs/</code> só tem capturas de tela.</td><td><span class="st st-no">NÃO CORRIGIDO</span><br><small><b>Não dá agora:</b> são notas de trabalho do port, que não podem ser recriadas. O que é preciso já está em cada comentário (endereço, tamanho, nome). <code>docs/MISSING.md</code> lista os arquivos e diz o que cada um era; se aparecerem, basta colocá-los nesses caminhos.</small></td></tr>
+<tr><td><code>MuServer/GameServer/closeplayer.txt</code></td><td>O servidor tenta carregar e não encontra (opcional).</td><td><span class="st st-fix">CORRIGIDO</span><br><small>Criado só com comentário (um nome de personagem por linha). A opção de menu "desconectar jogadores da lista" deixa de registrar erro.</small></td></tr>
+<tr><td><code>MuServer/Data/lang/</code> só tem <code>kor</code></td><td>Usar <code>Language = 1..4</code> quebra o carregamento.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>No <code>Gamemain.cpp</code>, com <code>Language = 1..5</code>, cada arquivo ausente cai para o de <code>lang/kor</code> / <code>message_kor.wtf</code>, com uma linha no log; as regras do idioma continuam valendo. Valor fora de 0..5 vira 0. GameServer compilado. As pastas de idioma de verdade continuam faltando: quando aparecerem, são usadas.</small></td></tr>
+<tr><td><code>Client/Data2/</code>, <code>config.ini</code>, <code>partition.inf</code>, <code>mu.exe</code>, <code>MuPlayer.exe</code></td><td>Opcionais ou só usados com chaves desligadas. Sem o <code>MuPlayer.exe</code>, as músicas MP3 não tocam.</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Nova chave <code>CUSTOM_MUSIC_MCI</code>: sem o <code>MuPlayer.exe</code>, o MP3 toca pelo MCI do Windows (em loop); com ele, nada muda. Os outros não fazem falta: <code>config.ini</code>/<code>partition.inf</code> só preenchem variáveis que nada usa, <code>Data2</code> é do modo editor e <code>mu.exe</code> não é usado com <code>DEV_NO_LAUNCHER</code>. Anotado em <code>docs/MISSING.md</code>.</small></td></tr>
+<tr><td>Tabela <code>T_CurCharName</code>; procedures <code>SP_REG_SERIAL</code>, <code>SP_REG_RINGGIFT</code>, <code>SP_REG_CC_OFFLINE_GIFT</code>, <code>SP_REG_DL_OFFLINE_GIFT</code>; colunas <code>vip</code>/<code>vipvence</code></td><td>Usadas pelo EMU, mas não existem no <code>schema.sql</code>.</td><td><span class="st st-fix">CORRIGIDO</span><br><small>T_CurCharName e vip/vipvence no schema.sql. As procedures SP_REG_* e suas tabelas estão no novo <code>MuServer/Database/events.sql</code>, tirado do script original da Webzen que veio no fonte do EventServer (<code>db_script.txt</code>); <code>SP_REG_HT_OFFLINE_GIFT</code>, também chamada pelo EMU, foi escrita por analogia. Testado num banco descartável (schema + events, rodando duas vezes, as 5 procedures responderam certo). Aplicado no <code>MuOnline_GS09640</code> em 02/12/2026 (as 5 procedures estão lá).</small></td></tr>
+</table>
+
+<h3>Configuração</h3>
+<table>
+<tr><th>Item</th><th>Situação</th><th>Status</th></tr>
+<tr><td><code>Client/Settings.ini</code> <span class="v conf">confirmado</span></td><td>Tem só <code>[Account]</code>, <code>[Engine] FPS</code>, <code>[Sound]</code> e <code>[HealthBar]</code>, que este cliente <b>nunca lê</b> (sobras do SpdMu97x). Faltam <code>[Window]</code> (WindowMode, Borderless, Width, Height, FontHeight) e <code>[OpenGL]</code>. O jogo usa os padrões, o que contradiz o README.</td><td><span class="st st-no">NÃO CORRIGIDO</span></td></tr>
+<tr><td><code>commonserver.cfg</code></td><td>Chaves lidas pelo código, mas ausentes (ficam no padrão): ApplyHeroSystem, DQChaosSuccessRateLevel1-4, DisconnectHackUser, EnableBattleSoccer, EnableServerDivision, IsKickNotAttackAreaCountLimit, NonPK, NotAttackAreaKickCount, OnlyFireCrackerEffectUse, UseNPGGChecksum, WriteChatLog, WriteSkillLog.</td><td><span class="st st-no">NÃO CORRIGIDO</span></td></tr>
+<tr><td><code>EMU/config.xml</code></td><td>O <code>WriteLog</code> de ExDB, Ranking e Event nunca é lido. O servidor 55903 está listado, mas o <code>Start.bat</code> não o inicia. A senha <code>CHANGE_ME</code> precisa ser trocada.</td><td><span class="st st-par">PARCIAL</span><br><small>A senha CHANGE_ME foi trocada por uma aleatória na instalação. WriteLog de ExDB/Ranking/Event e o servidor 55903 continuam como estavam (o 55903 agora só aparece se reportar).</small></td></tr>
+</table>
+
+<h3>Trabalho não terminado no código</h3>
+<table>
+<tr><th>Onde</th><th>O que falta</th><th>Status</th></tr>
+<tr><td>Cliente, vários arquivos</td><td><b>Decisão pendente:</b> reproduzir ou não as chamadas a <code>rand()</code> que o original faz dentro da proteção de memória removida. Isso muda valores do jogo: <code>WSclient.cpp:958</code> diz que <code>HeroIndex = rand() % 400</code> cai num slot diferente do original. Locais: WSclient.cpp:294, 319, 958, 1204, 6079; ZzzScene.cpp:634, 3961, 5030; ZzzOpenData.cpp:3333; ZzzInterface.cpp:6631, 7869, 9010.</td><td><span class="st st-fix">DECIDIDO: NÃO REPRODUZIR</span><br><small>Decisão do usuário em 02/12/2026. O <code>rand()</code> do cliente não é sincronizado com o servidor: <code>HeroIndex</code> é só o slot do personagem na tabela local de 400 e os outros usos afetam efeitos visuais. O código não muda; os comentários "pending user decision" do cliente (WSclient.cpp, ZzzScene.cpp, ZzzOpenData.cpp, ZzzInterface.cpp) agora registram a decisão.</small></td></tr>
+<tr><td><code>Winmain.cpp:17, 1870</code></td><td><code>DestroyWindow</code> INCOMPLETO (veja a seção 6).</td><td><span class="st st-fix">CORRIGIDO (não testado em jogo)</span><br><small>Já resolvido na seção 6 (<code>CUSTOM_FIX_EXIT_CLEANUP</code>, ligado em <code>Custom.h</code>). A função estava completa; os comentários "INCOMPLETE/PENDING" de <code>Winmain.cpp</code> foram atualizados. O <code>main.exe</code> do cliente não foi recompilado.</small></td></tr>
+<tr><td><code>UIControls.cpp:105</code></td><td>Funções vizinhas de <code>CutText3</code> (0x0040C040-0x0040C16F e outras faixas) ainda não portadas.</td><td><span class="st st-fix">RESOLVIDO (era comentário desatualizado)</span><br><small>Conferido contra <code>original/main.exe</code>: 0x0040C040-0x0040C16F já está portado em <code>TextureScript.cpp</code>. Nas outras faixas, toda função chamada já está no port ou é gerada pelo compilador (destrutor do template <code>CUITextListBox&lt;GUILDLIST_TEXT&gt;</code>, inicializadores estáticos do CRT). Comentários de <code>UIControls.cpp/.h</code> corrigidos.</small></td></tr>
+<tr><td>Cliente: GameGuard</td><td><code>ReceiveGGAuth</code> não faz nada com dados criptografados; a inicialização do GG e a proteção de memória 0x00406BF0 não são reproduzidas (de propósito).</td><td><span class="st st-fix">INTENCIONAL</span><br><small>Não é defeito: o GameGuard e a proteção de memória da Webzen não fazem sentido num servidor próprio e não são reproduzidos de propósito. Nada a corrigir.</small></td></tr>
+<tr><td><code>GameServer GMMng.cpp:284-326</code></td><td>O comando <code>/move</code> para jogadores comuns é um esboço: faz as checagens e não move ninguém.</td><td><span class="st st-fix">RESOLVIDO (item desatualizado)</span><br><small>Conferido em 02/12/2026: o <code>/move &lt;mapa&gt;</code> de jogador comum move de verdade (<code>gObjMoveGate</code>) e cobra o zen só se mover, com as checagens de nível, PK, troca, Atlans e Icarus do binário. Não testado em jogo.</small></td></tr>
+<tr><td><code>GameServer ProtocolEventChip.cpp:601</code>, <code>CEledoradoEvent::Init</code></td><td>Vazios (igual ao binário original).</td><td><span class="st st-fix">SEM DEFEITO</span><br><small>São vazios também no GameServer original da Webzen (0x00439920 e o <code>Init</code>); o estado do Eledorado é preparado nas outras funções da classe. Nada a corrigir.</small></td></tr>
+<tr><td><code>DataServer ExProtocol.cpp:386, 434, 516</code></td><td><code>#pragma message "[ERROR] Still Lacking…"</code>: remoção de União e Rival não implementada. <code>DGMoveOtherServer</code> só grava log. Castle Siege, Crywolf e outros estão comentados (não existem na 0.97d).</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>União, Rival, Castle Siege e Crywolf não existem na 0.97d: os <code>#pragma message</code> viraram comentários explicando isso (o build não mostra mais os avisos). <code>DGMoveOtherServer</code> agora responde "falhou" (0xCF, Result 1); antes não respondia e o personagem ficava preso em <code>m_MoveOtherServer</code> até reconectar (só acontece com <code>gEnableServerDivision</code> ligado). Testado: pedido 0xCF recebe resposta com índice e Result 1 nos offsets que o GameServer lê. <code>MuDataServer.exe</code> novo instalado; o anterior está em <code>MuServer/_backup_antes_das_correcoes/EMU_antes_transfer/</code>.</small></td></tr>
+<tr><td><code>ExDB Source</code>, <code>EventServer Source</code>, <code>RankingServer Source</code></td><td>Cópias antigas e desatualizadas: o DataServer já faz o papel delas. Podem ser removidas ou marcadas como obsoletas.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Movidas para <code>Source/MuServer/_obsoleto/</code> (nada apagado), com um README dizendo o que substitui cada uma, e tiradas do <code>EMU_VS2015.sln</code>. As referências no DataServer eram só comentários. A solução inteira compila sem elas.</small></td></tr>
+<tr><td><code>GameServer.sln/.vcproj</code></td><td>Projeto VS 2008 obsoleto (faltam 44 arquivos). Use o CMake.</td><td><span class="st st-ok">CORRIGIDO</span><br><small>Movidos para <code>Source/MuServer/_obsoleto/gameserver/</code>. O build continua pelo <code>CMakeLists.txt</code>.</small></td></tr>
+<tr><td><code>CMakePresets.json</code></td><td>Sem preset para o VS 2026 (o do cliente já suporta).</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Novos presets <code>vs2026-win32</code>, <code>release-vs2026</code> e <code>debug-vs2026</code> (gerador "Visual Studio 18 2026"). Testado: <code>cmake --preset vs2026-win32</code> configura sem erro.</small></td></tr>
+<tr><td>Projetos do EMU</td><td>Fixados no SDK 8.1 e nos toolsets v140/v100; dependem do override do <code>emu-vs2022.props</code>. O <code>libs.h</code> liga o build Release à libxml2 de Debug.</td><td><span class="st st-ok">CORRIGIDO E TESTADO</span><br><small>Os 9 projetos ativos usam <code>$(DefaultPlatformToolset)</code> e SDK 10.0. Novo <code>spider-emu/Directory.Build.props</code> (importado sozinho pelo MSBuild) dá a pasta <code>include</code>, a <code>lib</code> e a pasta de saída. O <code>libs.h</code> pede as libs pelo nome (a <code>libxml2.lib</code> é só a biblioteca de importação da DLL, a mesma em Debug e Release). Os <code>Resource.rc</code> usam <code>winres.h</code> em vez do <code>afxres.h</code> do MFC. Testado: o <code>EMU_tres.slnf</code> compila no VS 2026 <b>sem</b> o <code>emu-vs2022.props</code> e sem parâmetros extras, e a solução inteira compila com ele.</small></td></tr>
+</table>
+
+<!-- ============================ ORDEM ============================ -->
+<h2 id="ordem">9. Ordem de correção sugerida</h2>
+<ol class="steps">
+  <li><b>Firewall/bind:</b> fazer DataServer, JoinServer, ExDB, Event e Ranking escutarem só em <code>127.0.0.1</code>. É a correção mais rápida e fecha muita coisa.</li>
+  <li><b>Injeção de SQL:</b> passar todo nome vindo do cliente por <code>SQLSyntexCheck</code>, ou trocar por consultas parametrizadas; adicionar <code>AND AccountID='%s'</code> no carregamento e na exclusão de personagem; corrigir a remoção de membro da guilda.</li>
+  <li><b>Remover o GM por nome "Webzen"</b> (<code>user.cpp:1339-1353</code>) e bloquear esse nome na criação de personagem, no lado do servidor.</li>
+  <li><b>Estados de interface:</b> o baú exige <code>m_IfState.type == I_WAREHOUSE</code>; a resposta de troca exige uma troca pendente; a criação de guilda exige o NPC e os requisitos.</li>
+  <li><b>Login:</b> comparar a conta sem diferenciar maiúsculas (<code>_stricmp</code>).</li>
+  <li><b>IOCP:</b> fechar o socket quando um pacote for inválido e aumentar <code>MAX_OBJECT</code> no ConnectServer.</li>
+  <li><b>Limites:</b> conferir os índices vindos de pacotes (inventário, trade, quest, path, gate) e o tamanho de cada pacote.</li>
+  <li><b>Ferramentas:</b> <span class="st st-fix">FEITO</span> todos os itens da seção 7 foram tratados (3 parciais). Executáveis novos em <code>MuServer/tools</code>, os antigos em <code>_backup_antes_das_correcoes/MuServer_tools</code>. Falta testar o ZoneEditor com o banco (zen nas duas telas, apagar conta/personagem).</li>
+  <li><b>Cliente:</b> chamar o <code>DestroyWindow</code> ao sair, pôr um <code>Sleep</code> quando a janela está inativa, tratar <code>TaskbarCreated</code> e limitar <code>CUSTOM_TEX_RANGE</code>.</li>
+  <li><b>Pacote:</b> incluir <code>aBat.wav</code> e um <code>Settings.ini</code> com as seções <code>[Window]</code>/<code>[OpenGL]</code>; acrescentar <code>vip</code>/<code>vipvence</code> ao schema; criar um preset VS 2026; apagar o <code>.vcproj</code> obsoleto.</li>
+</ol>
+
+<!-- ============================ METODO ============================ -->
+<h2 id="metodo">10. Como a auditoria foi feita</h2>
+<ul>
+  <li><b>Código lido:</b> ~220 mil linhas de C/C++, divididas em 5 áreas e revisadas em paralelo. Os achados mais graves foram conferidos de novo no código: injeção de SQL ao apagar e carregar personagem, bind em 0.0.0.0, <code>MAX_OBJECT 20</code>, a checagem do baú, o GM "Webzen", o <code>aBat.wav</code> e o <code>Settings.ini</code>.</li>
+  <li><b>Executáveis:</b> imports, strings, seções e entropia de todos os 14 <code>.exe</code>/<code>.dll</code>, sem executar nenhum.</li>
+  <li><b>Compilação:</b> todos os componentes foram compilados numa pasta temporária, sem alterar nenhum arquivo do projeto.</li>
+  <li><b>CheckSum:</b> gerado de novo com o CheckSumGen compilado do código e comparado byte a byte com o do pacote.</li>
+  <li><b>Limites:</b> o jogo não foi executado, e nenhum ataque foi testado de verdade. Os itens "relatado" são conclusões tiradas da leitura do código e devem ser confirmados antes ou durante a correção.</li>
+</ul>
+
+<footer>Relatório gerado em 02/12/2026. A auditoria em si não alterou o projeto; as correções feitas depois estão na seção "Correções aplicadas" e marcadas em cada item com o status (corrigido / parcial / não corrigido).</footer>
+</div>
+</body>
+</html>

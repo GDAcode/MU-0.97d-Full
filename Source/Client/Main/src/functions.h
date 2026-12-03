@@ -1,6 +1,7 @@
 // functions.h - prototypes of the binary's functions that live outside the module that calls them.
-// While the function is not ported, the prototype stays here and the provisional definition (which only
-// logs the call and returns zero) stays in globals.cpp.
+// The prototype stays here also after the function is ported; the comment of each one says the module that
+// has the body. While a function is not ported, the provisional definition (which only logs the call and
+// returns zero) stays in globals.cpp.
 #pragma once
 
 // @ 0x00480B70 - counts the items of the type/level in the inventory; returns how many are MISSING for nCount
@@ -93,8 +94,8 @@ void AssignChat(char* ID, const char* Text, int Flag);
 SIZE* RenderText(int x, int y, char* lpszText, int iBoxWidth, bool bSort, int Param6);
 
 // @ 0x0047EB20 - sets the text colors by the character's PK state (SetPlayerColor in 5.2; FUN_ in Ghidra).
-// cdecl, 1 argument (zero-extended BYTE). Only PENDING until ported; RenderCharacterInfoWindow
-// calls it with Hero->PK (0x004E89EF).
+// cdecl, 1 argument (zero-extended BYTE). ZzzInterface.cpp. RenderCharacterInfoWindow calls it with
+// Hero->PK (0x004E89EF).
 void SetPlayerColor(BYTE PK);
 
 // @ 0x0047D540 - writes the text through g_pRenderText (CUIRenderText::RenderText with height 0 and
@@ -773,7 +774,7 @@ void OpenTestModeMonsters(void);                    // ZzzOpenData.
 void InitTerrainLight(void);                // @ 0x004F4B70
 void InterfaceWindowsMouseInput(void);      // @ 0x004E8590. ZzzInventory.
 // ---- Calls by InterfaceWindowsMouseInput (0x004E8590), InterfaceGame batch. __cdecl, no
-// arguments; Ghidra names (the FUN_ ones without a proven name). Not ported. ----
+// arguments; Ghidra names (the FUN_ ones without a proven name). Ported (ZzzInventory.cpp). ----
 bool UpdateKeyPadMouse(void);                    // @ 0x004E47E0 - returns in AL (`TEST AL,AL`). ZzzInventory.
 void GuildWindowsMouseInput(void);          // @ 0x004DFDF0. ZzzInventory.
 void PartyWindowMouseInput(void);           // @ 0x004E0BA0. ZzzInventory.
@@ -786,7 +787,7 @@ void UpdateTradeWindowMouse(void);                    // @ 0x004E7280 - the mous
 void UpdateShopWindowMouse(void);                    // @ 0x004E7DC0 - the mouse on the shop repair buttons and the close X. ZzzInventory.cpp.
 void UpdatePickedItemMouse(void);                    // @ 0x004DAB00 - the mouse with the item in hand and the AskYesOrNo answers. ZzzInventory.
 // @ 0x004DAA20 - sum of the value of the Columns x Rows ITEM grid (g_pMixItemsValue). cdecl, 3 arguments;
-// int return. No name, not ported (globals.cpp).
+// int return. No name. ZzzInventory.cpp.
 int  EvaluateMixItemValue(ITEM* Grid, int Columns, int Rows);
 // @ 0x004DF760 - the combination type of the Chaos Machine grid (Ghidra name). cdecl, 3 arguments
 // (ITEM*, 8, 4), int return; clears 0x18 with EvaluateMixItemValue in the caller. ZzzInventory.cpp.
@@ -814,8 +815,8 @@ BYTE UpdateMouseEventInventoryEx(int x, int y, ITEM* Grid, int Columns, int Rows
 // ZzzInventory.cpp.
 BYTE HasSpaceForItem(int x, int y, ITEM* Items, int Columns, int Rows);
 void CheckGoldenArcherWindow(void);                    // @ 0x004E3400 - the mouse in the event chip / Golden Archer window (0.97k: CheckGoldenArcherWindow). ZzzInventory.cpp.
-// ---- Calls by the five above (0x004E1BF0 / 0x004E2580 / 0x004E3400 / 0x004E7DC0). Not ported
-// (globals.cpp). Ghidra names. ----
+// ---- Calls by the five above (0x004E1BF0 / 0x004E2580 / 0x004E3400 / 0x004E7DC0). Ghidra names.
+// Ported (ZzzInventory.cpp). ----
 void RenderWearSlots(void);                 // @ 0x004CD6B0 - no arguments, no return value read. ZzzInventory.cpp.
 // @ 0x004C9360 - an equipment grid (slot Slot of CharacterMachine->Equipment) in the character
 // window: x, y, Width, Height (float, pushed in that reverse order) and Slot (int). cdecl,
@@ -850,7 +851,7 @@ void MoveFishs(void);                       // @ 0x004FD900
 void MoveChat(void);                        // @ 0x0047FF40. ZzzInterface.
 void MoveHero(void);                        // @ 0x004A8810. ZzzInterface.
 // ---- Calls by MoveHero (0x004A8810), MoveHero batch. __cdecl; signature from the PUSHes and `add esp`
-// of the caller; Ghidra names (renamed in the batch). Not ported. ----
+// of the caller; Ghidra names (renamed in the batch). Ported (ZzzInterface.cpp). ----
 // @ 0x0048ACC0 - the character acts on the target (Action in 5.2; ActionCharacter in Ghidra). 3
 // arguments (`add esp, 0xc`): MoveHero passes (Hero, Hero, 0 / 1) - the 2nd is the same pointer, the
 // &c->Object of 5.2. Type of the 3rd from 5.2 (bool Now); the width read in the body was not checked.
@@ -914,7 +915,7 @@ bool CheckTarget(CHARACTER* c);
 bool SkillWarrior(CHARACTER* c, ITEM* sItem);
 // @ 0x00481510 - the knight / dark wizard skill on the selected target (CastWarriorSkill, Ghidra name). 4
 // arguments (`ADD ESP,0x10`: c, o = &c->Object, the weapon, the skill); returns in AL (false if SelectedCharacter <= -1).
-// Stores DAT_08277404 = iSkill, DAT_08277408 = SelectedCharacter, DAT_08277400 = 0. Not ported (globals.cpp).
+// Stores DAT_08277404 = iSkill, DAT_08277408 = SelectedCharacter, DAT_08277400 = 0. ZzzInterface.cpp.
 bool CastWarriorSkill(CHARACTER* c, OBJECT* o, ITEM* p, int iSkill);
 // @ 0x004894F0 - the elf skill in Attack (SkillElf in 5.2, renamed in Ghidra). The same 2 arguments and the
 // same return as SkillWarrior (false only when the AG does not cover the skill; otherwise Success). ZzzInterface.cpp.
@@ -991,7 +992,7 @@ void RenderTerrainBlock(float xf, float yf, int xi, int yi, int EditFlag);
 // (RenderTerrainBitmap in 5.2, renamed in Ghidra). 4 arguments (`add esp, 0x10`). ZzzLodTerrain.
 void RenderTerrainBitmap(int Texture, int mxi, int myi, float Rotation);
 // @ 0x004F3540 - draws the tile face (RenderTerrainFace in 5.2, renamed in Ghidra). 5 arguments
-// (`add esp, 0x14` at 0x004F3B0D); return value not read. Not ported.
+// (`add esp, 0x14` at 0x004F3B0D); return value not read. ZzzLodTerrain.cpp.
 void RenderTerrainFace(float xf, float yf, int xi, int yi, float lodf);
 // ---- Calls by RenderTerrainFace (0x004F3540), TerrainFace batch. Names from 5.2 (renamed in
 // Ghidra); 3 + 5 arguments (`add esp, 0x20` together). ZzzLodTerrain. ----
@@ -1035,7 +1036,8 @@ class BMD;
 void ItemDropArmorHeight(int Type, BMD* b);
 void RenderInterfaceInGame(int Flag);       // @ 0x004B7890 - 1 argument (1; `add esp, 4`)
 // ---- Calls by RenderInterfaceInGame (0x004B7890), InterfaceGame batch. __cdecl; signature
-// from the PUSHes and `add esp` of the caller; Ghidra names (the FUN_ ones without a proven name). Not ported. ----
+// from the PUSHes and `add esp` of the caller; Ghidra names (the FUN_ ones without a proven name). Ported (the
+// module is on each line; RenderBitmapUV in ZzzOpenglUtil.cpp, the others without one in ZzzInterface.cpp). ----
 // @ 0x0050D7D0 - texture with u / v (9 arguments, `add esp, 0x24`): RenderInterfaceInGame passes
 // (0x494, 0, 0, 640, 435, u, 0, 0.3, 0.3). Types from the shape of RenderBitmap (the first 9); the 0s
 // are integer immediates (= 0.0f in the bits); the body (ZzzOpenglUtil) confirms the 8 float arguments.
@@ -1056,7 +1058,7 @@ void DrawChatInput(void);                   // @ 0x004B9DD0 - the chat box (97d 
 void RenderExperience(void);                // @ 0x004BB210 - experience bar. ZzzInterface.
 void RenderInterfaceLifeMana(void);         // @ 0x004B8F30 - orbs, buttons, skills, coordinates
 // ---- Calls by the UI1 / UI4 batches (RenderChatBoxes, RenderPetHud, RenderNumArrow,
-// RenderInterfaceLifeMana). __cdecl; signature from the PUSHes and `add esp` of the callers. Not ported. ----
+// RenderInterfaceLifeMana). __cdecl; signature from the PUSHes and `add esp` of the callers. ZzzInterface.cpp. ----
 // @ 0x0047EA00 - measures the bubble and stores Width / Height (SetBooleanPosition in Ghidra; 1 argument,
 // `add esp, 4`; return value not read).
 void SetBooleanPosition(CHAT* c);
@@ -1629,19 +1631,19 @@ int TERRAIN_INDEX_REPEAT(int x, int y);
 // declares the last two BYTE - the type the body reads was not checked. ZzzLodTerrain.
 void AddTerrainAttributeRange(int x, int y, int dx, int dy, int att, int Add);
 // @ 0x004F23C0 - TerrainWall[y * 256 + x] |= att (AddTerrainAttribute from 5.2). cdecl, 3 arguments
-// (`ADD ESP,0xC` at 0x00436368; att is BYTE). ZzzLodTerrain. Not ported: prototype only.
+// (`ADD ESP,0xC` at 0x00436368; att is BYTE). ZzzLodTerrain.cpp.
 void AddTerrainAttribute(int x, int y, BYTE att);
 // @ 0x004F23E0 - TerrainWall[y * 256 + x] &= ~att (SubTerrainAttribute from 5.2). cdecl, 3 arguments.
 void SubTerrainAttribute(int x, int y, BYTE att);
 // @ 0x004F5B50 - SetActionObject from 5.2: sets the scenery object animation (World, ObjectType,
 // Position, Flag). cdecl, 4 dwords (`ADD ESP,0x10` at 0x0043639C; the last two enter as int:
-// PUSH 0 / PUSH 1). Not ported: prototype only.
+// PUSH 0 / PUSH 1). ZzzObject.cpp.
 void SetActionObject(int World, int ObjectType, int Position, int Flag);
 // @ 0x00518930 - opens message window 0x9A with the Devil Square rank (2 args: ReceiveBuffer[3] and a
-// pointer to 6 dwords). No checked name. Not ported: prototype only.
+// pointer to 6 dwords). No checked name. ZzzScene.cpp.
 void SetMatchPlayerResult(int Count, BYTE* Data);
 // @ 0x00518890 - opens window 0x8C with the Devil Square rank (3 args: ReceiveBuffer[4], [3], pointer
-// to the data). No checked name. Not ported: prototype only.
+// to the data). No checked name. ZzzScene.cpp.
 void SetMatchResult(int Arg1, int Arg2, BYTE* Data);
 // @ 0x004F2A90 - terrain height at the world point (xf, yf) (RequestTerrainHeight in 5.2 and in the
 // 0.97k port). 2 floats (`add esp, 8`). double (float in 5.2): the original returns the interpolation in ST0

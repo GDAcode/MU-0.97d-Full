@@ -290,8 +290,8 @@
 // 0x00422FB0-0x00423236). The port writes directly. The release of each one, with the slot counter at
 // 0, goes through FUN_004041C0, which calls rand() (0x004041E1) and stores rand() % 256 in the plain
 // variable: in normal use that is two rand() calls per CreateSocket that the port does not make, and the
-// rand() sequence advances less (same case noted in ZzzCharacter.cpp; pending user
-// decision).
+// rand() sequence advances less (same case noted in ZzzCharacter.cpp; not reproduced, user
+// decision of 2026-12-02).
 //
 // Names: WSclient.cpp from 5.2 and Ghidra. Body: 0.97d binary.
 
@@ -316,7 +316,7 @@ __forceinline void AddDebugText(unsigned char* Buffer, int Size);
 // CharacterAttribute (0x00421808-0x0042187E) and re-encrypts it afterwards (0x00421CDD-0x00421DA2, with the
 // "Hash table full!!! - GetIndex" in CErrorReport), and surrounds the g_byPacketSerialSend of the inlined
 // SendPacket (0x00421E1A-0x00421EC9). Here the access is direct. The rand() calls the original SPENDS in these
-// closings, when the counter returns to 0 (the normal case), are NOT consumed here - pending user decision
+// closings, when the counter returns to 0 (the normal case), are NOT consumed here - not reproduced, user decision of 2026-12-02
 // as in the cases of ZzzCharacter.cpp / ZzzScene.cpp: ProtHash584_Encrypt at
 // 0x00421D9D (0x584 rand(), before the junk-byte rand() of SendPacket at 0x00421DEE) and
 // ProtHash1_Encrypt at 0x00421EC9 (1 rand(), after it).
@@ -955,7 +955,7 @@ void ReceiveLogOut(BYTE* ReceiveBuffer, BOOL bEncrypted)
 // returning to 0 (the normal case), re-encrypts the struct with ProtHash584_Encrypt (0x584 = 1412 rand(), one per
 // byte). Closing1 (0x00425757) spends 1412 rand() BEFORE the `HeroIndex = rand() % 400`
 // (0x0042576C); closing2 (0x00425931) and closing3 (0x00425A56), another 2 x 1412 after. The
-// port does not consume them (the pattern of the other functions, pending user decision - see
+// port does not consume them (the pattern of the other functions, not reproduced, user decision of 2026-12-02 - see
 // ZzzCharacter.cpp / ZzzScene.cpp); since the rand() of HeroIndex comes right after the 1412 skipped, the
 // slot drawn for the hero is NOT the original's for the same seed.
 void ReceiveCharacterInfo(BYTE* ReceiveBuffer, BOOL bEncrypted)
@@ -1201,7 +1201,7 @@ void ReceiveSkillList(BYTE* ReceiveBuffer)
 // SendHackingChecked serial by the 1-byte lock (0x00426802-0x004268AF). Here the access is direct.
 // rand() not consumed: the closing, with the counter returning to 0 (the normal case), re-encrypts the struct
 // with ProtHash584_Encrypt (0x584 rand()); the serial's, one more (same case noted in
-// ReceiveCharacterInfo and in ZzzCharacter.cpp; pending user decision).
+// ReceiveCharacterInfo and in ZzzCharacter.cpp; not reproduced, user decision of 2026-12-02).
 void ReceiveInventoryList(BYTE* ReceiveBuffer, BOOL bEncrypted)
 {
     for (int i = 0; i < MAX_EQUIPMENT; i++)         // 0x004263A1: pointer at &Equipment[0].Unknown38, DEC/JNZ of 12
@@ -6076,7 +6076,7 @@ void ReceiveCheckSumRequest(BYTE* ReceiveBuffer)
 //   Effect on the rand() sequence: each closing that zeroes the slot counter goes through FUN_004041C0,
 //   which stores rand() in the plain value - only in g_byPacketSerialRecv, at least 1 rand() per encrypted
 //   packet received (0x004382B5 / 0x0043844E), plus whatever the other openings/closings spend (not
-//   checked). The port does not call these rand(). Pending user decision (the same case as
+//   checked). The port does not call these rand(). Not reproduced (user decision of 2026-12-02) (the same case as
 //   ZzzCharacter.cpp and CreateSocket above).
 //
 // SpdMu97x graft points: movelist 0x004379B8 (SPD_MOVE_LIST), SPD.cpp 0x00438595 and 0x00438C3A,
@@ -6165,7 +6165,19 @@ void ProtocolRecvDispatch(void)
 
 #ifdef ORACLE_TRACE
         // DEV (ORACLE_TRACE): the packet as the switch below sees it (already decrypted, rebuilt as C1/C2).
-        OracleTraceWrite(ORACLE_DIR_RECV, bEncrypted ? ORACLE_FLAG_ENCRYPTED : 0, ReceiveBuffer, Size);
+        // Size is the decrypted size: a malformed C3/C4 can make it pass the end of byDec, so the record is
+        // cut there. Unknown header: Size is stale (or never written) - not traced.
+        if (ReceiveBuffer[0] == 0xC1 || ReceiveBuffer[0] == 0xC2)
+        {
+            int iTraceLen = Size;
+            if (ReceiveBuffer >= byDec && ReceiveBuffer < byDec + sizeof(byDec))
+            {
+                int iTraceMax = (int)(byDec + sizeof(byDec) - ReceiveBuffer);
+                if (iTraceLen > iTraceMax)
+                    iTraceLen = iTraceMax;
+            }
+            OracleTraceWrite(ORACLE_DIR_RECV, bEncrypted ? ORACLE_FLAG_ENCRYPTED : 0, ReceiveBuffer, iTraceLen);
+        }
 #endif
 
         TotalPacketSize += Size;    // before the limit test: it also counts what falls into the default

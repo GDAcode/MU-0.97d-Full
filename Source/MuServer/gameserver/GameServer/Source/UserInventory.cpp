@@ -1452,7 +1452,7 @@ BYTE gObjWarehouseInsertItemPos(int aIndex, CItem item, int pos, int source)
 // 특정 위치에 아이템을 추가한다.
 BYTE gObjInventoryInsertItemPos(int aIndex, CItem item, int pos, int RequestCheck)
 {
-	if( pos < 0 || pos > MAX_INVENTORY )
+	if( pos < 0 || pos >= MAX_INVENTORY ) // SECURITY FIX (2026-12-02): >= (was >, one past the array)
 	{
 		return 0xFF;
 	}

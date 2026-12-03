@@ -3150,12 +3150,23 @@ void ZuiLogAdd(ZuiWindow *w, int kind, const SYSTEMTIME *time, const wchar_t *te
 void ZuiLogAddA(ZuiWindow *w, int kind, const SYSTEMTIME *time, const char *text, UINT codePage)
 {
 	if( !w || !text ) return;
-	wchar_t buf[1024];
-	int n = MultiByteToWideChar(codePage, 0, text, -1, buf, 1024);
-	if( n <= 0 ) n = MultiByteToWideChar(CP_ACP, 0, text, -1, buf, 1024);
+	// Long lines are cut (with "..."), not dropped: the old fixed 1024 buffer made
+	// MultiByteToWideChar fail and the whole line vanished.
+	const size_t kMax = 4096;
+	size_t len = strlen(text);
+	const bool cortada = len > kMax;
+	if( cortada ) len = kMax;
+	std::wstring buf;
+	UINT cp = codePage;
+	int n = MultiByteToWideChar(cp, 0, text, (int)len, nullptr, 0);
+	if( n <= 0 ) { cp = CP_ACP; n = MultiByteToWideChar(cp, 0, text, (int)len, nullptr, 0); }
 	if( n <= 0 ) return;
-	buf[1023] = 0;
-	ZuiLogAdd(w, kind, time, buf);
+	buf.resize((size_t)n);
+	n = MultiByteToWideChar(cp, 0, text, (int)len, &buf[0], n);
+	if( n <= 0 ) return;
+	buf.resize((size_t)n);
+	if( cortada ) buf += L"...";
+	ZuiLogAdd(w, kind, time, buf.c_str());
 }
 
 void ZuiLogClear(ZuiWindow *w)
