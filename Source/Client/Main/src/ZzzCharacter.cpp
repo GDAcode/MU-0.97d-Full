@@ -1766,6 +1766,9 @@ void AttackEffect(CHARACTER* c)
 //
 // Different from 5.2: only the two adjustments (without teleport, Dark Lord, Hell, the speed table by
 // Type), and the one for action 0x3F is * 0.25f, not / 2.
+#ifdef CUSTOM_FIX_REMOTE_ATTACK_RESTART
+float RemoteAttackPlaySpeed(CHARACTER* c, float PlaySpeed, int NumFrames);   // WSclient.cpp
+#endif
 bool CharacterAnimation(CHARACTER* c, OBJECT* o)
 {
     BMD* b = &Models[o->Type];
@@ -1787,6 +1790,15 @@ bool CharacterAnimation(CHARACTER* c, OBJECT* o)
         {
             PlaySpeed *= 0.25f;
         }
+#ifdef CUSTOM_FIX_REMOTE_ATTACK_RESTART
+        // CUSTOM (CUSTOM_FIX_REMOTE_ATTACK_RESTART): CharacterAnimation 0x004477A0 - the attack action of
+        // another player at the pace of its own packets, not at the local hero's attack speed.
+        if (c != Hero && o->Type == MODEL_PLAYER && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
+            b->CurrentAction < b->NumActions)
+        {
+            PlaySpeed = RemoteAttackPlaySpeed(c, PlaySpeed, b->Actions[b->CurrentAction].NumAnimationKeys);
+        }
+#endif
     }
 
     // DELIBERATE DEVIATION (see the header): the open / close of the +0x302 protection is left out.
@@ -2430,8 +2442,9 @@ void MoveCharacter(CHARACTER* c, OBJECT* o)
                 // Only the skills that fall in the default case of AttackStage: the ones with their own case
                 // (0x2B, 0x2F, 0x30, 0x31, 0x34, 0x37) time their own strike. 0x2C..0x2E, 0x32, 0x33, 0x35 and
                 // 0x36 have no case there and go through the default, so they are covered here too.
-                // Only the hero, as Custom.h documents: the other characters keep the original timing.
-                if (c == Hero && c->AttackTime > 0 && c->AttackTime < 15 && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
+                // Every character, not only the hero: on the other clients the same character skips the frame
+                // too and would be seen standing still (found in game, 2026-12-02).
+                if (c->AttackTime > 0 && c->AttackTime < 15 && o->CurrentAction >= 0x22 && o->CurrentAction <= 0x5B &&
                     c->Skill != 0x2B && c->Skill != 0x2F && c->Skill != 0x30 && c->Skill != 0x31 &&
                     c->Skill != 0x34 && c->Skill != 0x37)
                 {
