@@ -162,7 +162,7 @@ void gObjManaPotionFill(LPOBJECTSTRUCT lpObj)
 
 		if( bSend )
 		{
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 		}
 	}
 }
@@ -210,7 +210,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			tlife += ((((lpObj->MaxLife+lpObj->AddLife))*percent)/100);
 			if( tlife > (lpObj->MaxLife+lpObj->AddLife) ) tlife = (lpObj->MaxLife+lpObj->AddLife);
 			lpObj->Life = tlife;
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 
 			// 0.96.40 (0x00474290): max mana counts the additional, and the packet carries AG. Adding
 			// AddMana to current mana is from the binary (0x00474469).
@@ -218,7 +218,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			tmana += (((lpObj->MaxMana+lpObj->AddMana)*3)/100);
 			if( tmana > (lpObj->MaxMana+lpObj->AddMana) ) tmana = (lpObj->MaxMana+lpObj->AddMana);
 			lpObj->Mana = tmana;
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 		}
 
 	}
@@ -271,7 +271,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 				tlife += (((lpObj->MaxLife+lpObj->AddLife)*percent)/100);
 				if( tlife > (lpObj->MaxLife+lpObj->AddLife) ) tlife = (lpObj->MaxLife+lpObj->AddLife);
 				lpObj->Life = tlife;
-				GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+				GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 			}
 		}
 	}
@@ -296,7 +296,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			lpObj->Life = (lpObj->MaxLife+lpObj->AddLife);
 			lpObj->FillLife = 0;	// 한번 다 채웠으면 끝낸다.
 		}
-		GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+		GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 	}
 }
 
@@ -649,13 +649,13 @@ void gObjUsePlusStatFruit(int aIndex, int pos)
 		case 2 :
 			gObj[aIndex].Vitality	+= AddStat;
 			gObj[aIndex].MaxLife	+= (gObj[aIndex].VitalityToLife*AddStat);
-			GCReFillSend(gObj[aIndex].m_Index, (WORD)(gObj[aIndex].MaxLife+gObj[aIndex].AddLife), 0xFE, 0);
+			GCReFillSend(gObj[aIndex].m_Index, (int)(gObj[aIndex].MaxLife+gObj[aIndex].AddLife), 0xFE, 0);
 			break;
 		case 3 :
 			gObj[aIndex].Energy		+= AddStat;
 			gObj[aIndex].MaxMana	+= (gObj[aIndex].EnergyToMana*AddStat);
 			gObjSetBP(aIndex);
-			GCManaSend(gObj[aIndex].m_Index, (short)(gObj[aIndex].MaxMana+gObj[aIndex].AddMana), 0xFE, 0, (WORD)gObj[aIndex].MaxBP);
+			GCManaSend(gObj[aIndex].m_Index, (int)(gObj[aIndex].MaxMana+gObj[aIndex].AddMana), 0xFE, 0, (WORD)gObj[aIndex].MaxBP);
 			break;
 		}
 		gObjCalCharacter(aIndex);

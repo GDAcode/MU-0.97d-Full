@@ -302,14 +302,17 @@ void DataServerLoginResult(LPSDHP_RESULT lpMsg)
 //----------------------------------------------------------------------------
 // 0.96.40: layout measured in the binary (JGGetCharacterInfo 0x00410BA0, gObjSetCharacter 0x0045C370,
 // GJSetCharacterInfo 0x00411200)
-static_assert(sizeof(PMSG_CHARMAPJOINRESULT) == 0x34, "PMSG_CHARMAPJOINRESULT");
+static_assert(sizeof(PMSG_CHARMAPJOINRESULT) == 0x44, "PMSG_CHARMAPJOINRESULT");
+static_assert(offsetof(PMSG_CHARMAPJOINRESULT, Life32) == 0x34, "PMSG_CHARMAPJOINRESULT::Life32");
 static_assert(offsetof(PMSG_CHARMAPJOINRESULT, Money) == 0x28, "PMSG_CHARMAPJOINRESULT::Money");
 static_assert(offsetof(SDHP_DBCHAR_INFORESULT, Class) == 0x1D, "SDHP_DBCHAR_INFORESULT::Class");
 static_assert(offsetof(SDHP_DBCHAR_INFORESULT, dbMagicList) == 0x338, "SDHP_DBCHAR_INFORESULT::dbMagicList");
 static_assert(offsetof(SDHP_DBCHAR_INFORESULT, MapNumber) == 0x374, "SDHP_DBCHAR_INFORESULT::MapNumber");
 static_assert(offsetof(SDHP_DBCHAR_INFORESULT, CtlCode) == 0x384, "SDHP_DBCHAR_INFORESULT::CtlCode");
 static_assert(offsetof(SDHP_DBCHAR_INFORESULT, dbQuest) == 0x387, "SDHP_DBCHAR_INFORESULT::dbQuest");
-static_assert(sizeof(SDHP_DBCHAR_INFOSAVE) == 0x3AC, "SDHP_DBCHAR_INFOSAVE");
+static_assert(sizeof(SDHP_DBCHAR_INFOSAVE) == 0x3BC, "SDHP_DBCHAR_INFOSAVE");
+static_assert(offsetof(SDHP_DBCHAR_INFOSAVE, Life32) == 0x3AC, "SDHP_DBCHAR_INFOSAVE::Life32");
+static_assert(offsetof(SDHP_DBCHAR_INFORESULT, Life32) == 0x3BC, "SDHP_DBCHAR_INFORESULT::Life32");
 static_assert(offsetof(SDHP_DBCHAR_INFOSAVE, dbQuest) == 0x378, "SDHP_DBCHAR_INFOSAVE::dbQuest");
 static_assert(sizeof(SDHP_SKILLKEYDATA) == 0x1C, "SDHP_SKILLKEYDATA");
 static_assert(offsetof(SDHP_SKILLKEYDATA_SEND, GameOption) == 0x1C, "SDHP_SKILLKEYDATA_SEND::GameOption");
@@ -739,6 +742,10 @@ void JGGetCharacterInfo(LPSDHP_DBCHAR_INFORESULT lpMsg)
 	pjMsg.CtlCode		= lpMsg->CtlCode;
 	pjMsg.BP			= (WORD)lpObj->BP;		// 0.96.40
 	pjMsg.MaxBP			= (WORD)lpObj->MaxBP;
+	pjMsg.Life32		= (int)lpObj->Life;
+	pjMsg.MaxLife32		= (int)(lpObj->MaxLife+lpObj->AddLife);
+	pjMsg.Mana32		= (int)lpObj->Mana;
+	pjMsg.MaxMana32		= (int)(lpObj->MaxMana+lpObj->AddMana);
 
 	short AddPoint = 0, MaxAddPoint = 0;
 	gObjGetStatPointState(lpObj->m_Index, AddPoint, MaxAddPoint);
@@ -861,6 +868,11 @@ void GJSetCharacterInfo(LPOBJECTSTRUCT lpObj, int aIndex)
 	pCSave.MaxLife		= (WORD)(lpObj->MaxLife*10);
 	pCSave.Mana			= (WORD)(lpObj->Mana*10);
 	pCSave.MaxMana		= (WORD)(lpObj->MaxMana*10);
+	pCSave.CharInfoSave	= 0;
+	pCSave.Life32		= (int)(lpObj->Life*10);
+	pCSave.MaxLife32	= (int)(lpObj->MaxLife*10);
+	pCSave.Mana32		= (int)(lpObj->Mana*10);
+	pCSave.MaxMana32	= (int)(lpObj->MaxMana*10);
 
 	//ItemByteConvert7(pCSave.dbInventory, lpObj->pInventory, MAX_INVENTORY);
 	ItemByteConvert10(pCSave.dbInventory, lpObj->pInventory, MAX_INVENTORY);

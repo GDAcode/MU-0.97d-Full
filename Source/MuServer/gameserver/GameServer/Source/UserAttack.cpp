@@ -1336,7 +1336,7 @@ BOOL gObjAttack(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj, CMagicInf *lpM
 			{
 				AttackDamage = AttackDamage*13/10;
 			}
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 		}
 
 		// 상대가 천사정령을 가지고 있다면.. (0.96.40: keeps 8/10 of the damage; was 7/10)
@@ -1371,7 +1371,7 @@ BOOL gObjAttack(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj, CMagicInf *lpM
 				else
 					AttackDamage = AttackDamage*(112+(Wing->m_Level*2))/100;
 			}
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 		}
 
 		// 0.96.40: the wing read is the target's (0.78.02 read the attacker's)
@@ -1401,7 +1401,7 @@ BOOL gObjAttack(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj, CMagicInf *lpM
 			{
 				AttackDamage = AttackDamage*115/100;
 			}
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 		}
 
 		// 0.96.40: target's Dinorant absorbs 10% (15% with the option). The life deducted is the
@@ -1420,7 +1420,7 @@ BOOL gObjAttack(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj, CMagicInf *lpM
 			{
 				AttackDamage = AttackDamage*dinorantdecdamage/100;
 			}
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 		}
 
 		if( lpTargetObj->Live )
@@ -1587,7 +1587,7 @@ BOOL gObjAttack(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTargetObj, CMagicInf *lpM
 
 	if( bManaChange )
 	{
-		GCManaSend(lpTargetObj->m_Index, (short)lpTargetObj->Mana, 0xFF, 0, (WORD)lpTargetObj->BP);
+		GCManaSend(lpTargetObj->m_Index, (int)lpTargetObj->Mana, 0xFF, 0, (WORD)lpTargetObj->BP);
 	}
 
 	if( magicsend )

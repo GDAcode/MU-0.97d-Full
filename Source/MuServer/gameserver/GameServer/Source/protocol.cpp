@@ -717,7 +717,7 @@ void GCResultSend(int aIndex, BYTE headcode, BYTE result)
 //----------------------------------------------------------------------------
 // [0xF3][0x05] 레벨이 업 되었다고 알린다.
 // 0.96.40 (0x00417AB0)
-void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, WORD MaxLife, WORD MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint)
+void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, int MaxLife, int MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint)
 {
 	PMSG_LEVELUP pMsg;
 
@@ -727,11 +727,14 @@ void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, WORD MaxLife, W
 	pMsg.subcode		= 0x05;
 	pMsg.Level			= Level;
 	pMsg.LevelUpPoint	= LevelUpPoint;
-	pMsg.MaxLife        = MaxLife;
-	pMsg.MaxMana        = MaxMana;
+	pMsg.MaxLife        = (WORD)MaxLife;
+	pMsg.MaxMana        = (WORD)MaxMana;
 	pMsg.MaxBP          = MaxBP;
 	pMsg.AddPoint       = AddPoint;
 	pMsg.MaxAddPoint    = MaxAddPoint;
+	pMsg.Pad12          = 0;
+	pMsg.MaxLife32      = MaxLife;
+	pMsg.MaxMana32      = MaxMana;
 
 	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 }
@@ -753,6 +756,10 @@ void CGLevelUpPointAdd(LPPMSG_LVPOINTADD lpMsg, int aIndex)
 	pMsg.h.size		= sizeof(pMsg);
 	pMsg.subcode	= 0x06;
 	pMsg.ResultType	= 0;
+	pMsg.MaxLifeAndMana   = 0;
+	pMsg.MaxBP            = 0;
+	pMsg.Pad0A            = 0;
+	pMsg.MaxLifeAndMana32 = 0;
 	if( gObjLevelUpPointAdd(lpMsg->Type, &gObj[aIndex])==TRUE)
 	{
 		pMsg.ResultType	= (0x01<<4);
@@ -761,9 +768,11 @@ void CGLevelUpPointAdd(LPPMSG_LVPOINTADD lpMsg, int aIndex)
 		{
 		case 2 : // 체력 
 			pMsg.MaxLifeAndMana = (WORD)(gObj[aIndex].MaxLife);
+			pMsg.MaxLifeAndMana32 = (int)(gObj[aIndex].MaxLife);
 			break;
 		case 3 : // 에너지
 			pMsg.MaxLifeAndMana = (WORD)(gObj[aIndex].MaxMana);
+			pMsg.MaxLifeAndMana32 = (int)(gObj[aIndex].MaxMana);
 			break;
 		}
 		// 0.96.40: max AG is recalculated and goes in the reply
@@ -1048,7 +1057,7 @@ void ObjectMapJoinPositionSend(short aIndex)
 
 //////////////////////////////////////////////////////////////////////////////
 // [0x26] 캐릭터에게 생명력을 다시 채워준다.
-void GCReFillSend(int aIndex, WORD Life, BYTE Ipos, BYTE flag)
+void GCReFillSend(int aIndex, int Life, BYTE Ipos, BYTE flag)
 {
 	PMSG_REFILL	pMsg;
 	
@@ -1059,11 +1068,12 @@ void GCReFillSend(int aIndex, WORD Life, BYTE Ipos, BYTE flag)
 	pMsg.LifeH		= HIBYTE(Life);
 	pMsg.LifeL		= LOBYTE(Life);
 	pMsg.Flag		= 0;
+	pMsg.Life32		= Life;
 	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 }
 
 // 0.96.40 (0x00429050): 0x27 has 8 bytes, with BP after mana (the flag is not sent).
-void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag, WORD BP)
+void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag, WORD BP)
 {
 	if( aIndex < 0  || aIndex > MAX_OBJECT-1 )
 	{
@@ -1072,45 +1082,36 @@ void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag, WORD BP)
 	}
 	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) return;
 
-	BYTE pMsg[8];
+	// FIX MP 32 bits (2026-12-03): 12 bytes; [4]/[5] wrapped above 65535 (and the old short went
+	// negative above 32767), the real value goes at +8.
+	BYTE pMsg[12];
 
 	pMsg[0] = PMHC_BYTE;
 	pMsg[1] = sizeof( pMsg );
 	pMsg[2] = 0x27;
 	pMsg[3] = Ipos;
-	pMsg[4] = HIBYTE(Mana);
-	pMsg[5] = LOBYTE(Mana);
+	pMsg[4] = HIBYTE((WORD)Mana);
+	pMsg[5] = LOBYTE((WORD)Mana);
 	pMsg[6] = HIBYTE(BP);
 	pMsg[7] = LOBYTE(BP);
+	*(int*)(pMsg + 8) = Mana;
 	DataSend(aIndex, pMsg, pMsg[1]);
 }
 
 //////////////////////////////////////////////////////////////////////////////
 // [0x27] 캐릭터에게 마나 량을 알린다.
-void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag)
+void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag)
 {
-	if( aIndex < 0  || aIndex > MAX_OBJECT-1 ) 
+	// FIX MP 32 bits (2026-12-03): same 12-byte packet as the version with BP (the client reads the BP at
+	// [6]/[7] and the real Mana at +8; the old 7-byte packet left them out).
+	if( aIndex < 0  || aIndex > MAX_OBJECT-1 )
 	{
 		LogAdd("return %s %d", __FILE__, __LINE__);
 		return;
 	}
-	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) 
-	{
-		//LogAdd("%s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
-		return;
-	}
-
-	PMSG_MANASEND	pMsg;
-	
-	pMsg.h.c		= PMHC_BYTE;
-	pMsg.h.headcode = 0x27;
-	pMsg.h.size		= sizeof( pMsg );
-	pMsg.IPos       = Ipos;
-	pMsg.ManaH		= HIBYTE(Mana);
-	pMsg.ManaL		= LOBYTE(Mana);
-	pMsg.Flag		= 0;
-
-	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
+	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) return;
+	WORD BP = (Ipos == 0xFE) ? (WORD)(gObj[aIndex].MaxBP+gObj[aIndex].AddBP) : (WORD)gObj[aIndex].BP;
+	GCManaSend(aIndex, Mana, Ipos, flag, BP);
 }	
 
 //////////////////////////////////////////////////////////////////////////////

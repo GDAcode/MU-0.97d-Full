@@ -815,6 +815,10 @@ void JGGetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHARINFOREQ
 		pResult.MaxLife			= (WORD)g_DbManager.GetFloat("MaxLife");
 		pResult.Mana			= (WORD)g_DbManager.GetFloat("Mana");
 		pResult.MaxMana			= (WORD)g_DbManager.GetFloat("MaxMana");
+		pResult.Life32			= (int)g_DbManager.GetFloat("Life");
+		pResult.MaxLife32		= (int)g_DbManager.GetFloat("MaxLife");
+		pResult.Mana32			= (int)g_DbManager.GetFloat("Mana");
+		pResult.MaxMana32		= (int)g_DbManager.GetFloat("MaxMana");
 		pResult.MapNumber		= (BYTE)g_DbManager.GetInt("MapNumber");
 		pResult.MapX			= (BYTE)g_DbManager.GetInt("MapPosX");
 		pResult.MapY			= (BYTE)g_DbManager.GetInt("MapPosY");
@@ -922,7 +926,7 @@ void GJSetCharacterInfo(CDSManager * thisManager, int aIndex, SDHP_DBCHAR_INFOSA
 	memcpy(szName, aRecv->Name, 10);
 	// ----
 	g_DbManager.ExecFormat("UPDATE Character SET cLevel=%d,Class=%d,LevelUpPoint=%d, Experience=%d, Strength=%d, Dexterity=%d, Vitality=%d, Energy=%d, Money=%d, Life=%d, MaxLife=%d, Mana=%d, MaxMana=%d, MapNumber=%d, MapPosX=%d, MapPosY=%d, MapDir=%d, PkCount=%d, PkLevel=%d, PkTime=%d, DbVersion=1 WHERE Name = '%s'",
-		aRecv->Level, aRecv->Class, aRecv->LevelUpPoint, aRecv->Exp, aRecv->Str, aRecv->Dex, aRecv->Vit, aRecv->Energy, aRecv->Money, aRecv->Life, aRecv->MaxLife, aRecv->Mana, aRecv->MaxMana, aRecv->MapNumber, aRecv->MapX, aRecv->MapY, aRecv->Dir, aRecv->PkCount, aRecv->PkLevel, aRecv->PkTime/*, aRecv->Leadership, aRecv->ChatLitmitTime, aRecv->iFruitPoint*/, szName);
+		aRecv->Level, aRecv->Class, aRecv->LevelUpPoint, aRecv->Exp, aRecv->Str, aRecv->Dex, aRecv->Vit, aRecv->Energy, aRecv->Money, aRecv->Life32, aRecv->MaxLife32, aRecv->Mana32, aRecv->MaxMana32, aRecv->MapNumber, aRecv->MapX, aRecv->MapY, aRecv->Dir, aRecv->PkCount, aRecv->PkLevel, aRecv->PkTime/*, aRecv->Leadership, aRecv->ChatLitmitTime, aRecv->iFruitPoint*/, szName);
 	g_DbManager.Fetch();
 	g_DbManager.Clear();
 	// ----

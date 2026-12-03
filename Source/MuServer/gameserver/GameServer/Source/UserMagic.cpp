@@ -168,8 +168,8 @@ BOOL gObjChangeUse(LPOBJECTSTRUCT lpObj)
 	if( lpObj->m_Change == 41 && change != 41 ) 
 	{
 		lpObj->AddLife =  0;
-		GCReFillSend(lpObj->m_Index, (WORD)(lpObj->Life), 0xFF, 0);
-		GCReFillSend(lpObj->m_Index, (WORD)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
+		GCReFillSend(lpObj->m_Index, (int)(lpObj->Life), 0xFF, 0);
+		GCReFillSend(lpObj->m_Index, (int)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
 	}
 		 
 	lpObj->m_Change = change;	
@@ -386,12 +386,12 @@ void gObjSkillUseProc(LPOBJECTSTRUCT lpObj)
 		{
 			lpObj->AddLife -= (short)lpObj->m_SkillAddLife;
 			if( lpObj->AddLife < 0 ) lpObj->AddLife = 0;
-			GCReFillSend(lpObj->m_Index, (WORD)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
+			GCReFillSend(lpObj->m_Index, (int)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
 
 			if( lpObj->Life > (lpObj->MaxLife+lpObj->AddLife) )
 			{
 				lpObj->Life = (lpObj->MaxLife+lpObj->AddLife);
-				GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+				GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 			}
 			lpObj->m_SkillAddLife = 0;
 			lpObj->m_ViewSkillState &= 0xEF;

@@ -400,8 +400,11 @@ typedef struct	// 0.96.40: Life..MaxMana are unsigned WORD (value*10)
 	BYTE  DbVersion;
 	BYTE  AccountCtlCode;		// 0.96.40: +0x386
 	BYTE  dbQuest[50];			// 0.96.40: +0x387 (gObjSetCharacter 0x0045C370)
-
-
+	// FIX HP 32 bits (2026-12-03): Life/Mana x10 in 32 bits (+0x3BC); the WORDs above wrapped above 6553.5.
+	int   Life32;
+	int   MaxLife32;
+	int   Mana32;
+	int   MaxMana32;
 } SDHP_DBCHAR_INFORESULT, *LPSDHP_DBCHAR_INFORESULT;
 
 //----------------------------------------------------------------------------
@@ -439,6 +442,12 @@ typedef struct
 	int	  PkLevel;
 	int	  PkTime;
 	BYTE  dbQuest[50];			// 0.96.40: +0x378, pacote de 0x3AC (GJSetCharacterInfo 0x00411200)
+	BYTE  CharInfoSave;			// +0x3AA (o DataServer tem este campo aqui)
+	// FIX HP 32 bits (2026-12-03): Life/Mana x10 in 32 bits (+0x3AC); the shorts above overflowed.
+	int   Life32;
+	int   MaxLife32;
+	int   Mana32;
+	int   MaxMana32;
 
 } SDHP_DBCHAR_INFOSAVE, *LPSDHP_DBCHAR_INFOSAVE;
 

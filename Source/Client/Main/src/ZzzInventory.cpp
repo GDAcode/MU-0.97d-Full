@@ -2272,7 +2272,7 @@ void RenderSkillInfo(int x, int y, int SkillIndex)
     {
         if (CharacterAttribute->Skill[SkillIndex] == 0x10)
         {
-            v1 = (int)((double)(WORD)CharacterAttribute->ManaMax * 0.02f);
+            v1 = (int)((double)HeroManaMax * 0.02f);
             v2 = (int)((double)(WORD)CharacterAttribute->Energy * 0.025f + 60.0f);
             v3 = (int)((double)(WORD)CharacterAttribute->Dexterity * 0.0125f
                        + (double)(WORD)CharacterAttribute->Energy * 0.005f + 10.0f);
@@ -6282,6 +6282,79 @@ PutBack:
 // Distribution code: 0x004DCAFD is CALL IsBowModel3D (0x08B6939D, stub area) + NOP + JNZ.
 // SpdMu97x graft points (SPD_ITEM_EXTENDED): 0x004DCB59, 0x004DCB1E, 0x004DCE1D, 0x004DCE9C, 0x004DCF1E,
 // 0x004DD11E, 0x004DD13B.
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+// Box (640x480 virtual screen) of the RenderItemInBox call in progress; RenderItem3D consumes it.
+static bool  g_ItemFitBoxValid = false;
+static float g_ItemFitBoxX, g_ItemFitBoxY, g_ItemFitBoxW, g_ItemFitBoxH;
+
+// Projects the model's vertices (BoneTransform already computed by b->Animation) at Position / *Scale and,
+// if the drawing leaves the box by more than the margin, shrinks *Scale and moves Position to center it.
+// Ratio is the one RenderItem3D used to pull Target toward the camera (the new position follows the same rule).
+static void FitItemModelToBox(BMD* b, vec3_t Position, float Ratio, float* Scale)
+{
+    float MinX = 1e9f, MinY = 1e9f, MaxX = -1e9f, MaxY = -1e9f;
+    int Count = 0;
+    for (int i = 0; i < b->NumMeshs; i++)
+    {
+        Mesh_t* m = &b->Meshs[i];
+        for (int j = 0; j < m->NumVertices; j++)
+        {
+            Vertex_t* v = &m->Vertices[j];
+            vec3_t p;
+            vec3_t World;
+            VectorTransform(v->Position, BoneTransform[v->Node], p);
+            World[0] = Position[0] + p[0] * *Scale;
+            World[1] = Position[1] + p[1] * *Scale;
+            World[2] = Position[2] + p[2] * *Scale;
+            int sx, sy;
+            ProjectWorldToScreen(World, &sx, &sy);
+            if (sx < MinX) MinX = (float)sx;
+            if (sx > MaxX) MaxX = (float)sx;
+            if (sy < MinY) MinY = (float)sy;
+            if (sy > MaxY) MaxY = (float)sy;
+            Count++;
+        }
+    }
+    if (Count == 0)
+        return;
+
+    // Margin: the original models go a little past their cells (the inventory always looked like that).
+    float MarginX = g_ItemFitBoxW * 0.15f + 3.f;
+    float MarginY = g_ItemFitBoxH * 0.15f + 3.f;
+    if (MinX >= g_ItemFitBoxX - MarginX && MaxX <= g_ItemFitBoxX + g_ItemFitBoxW + MarginX &&
+        MinY >= g_ItemFitBoxY - MarginY && MaxY <= g_ItemFitBoxY + g_ItemFitBoxH + MarginY)
+    {
+        return;
+    }
+
+    float DrawW = MaxX - MinX;
+    float DrawH = MaxY - MinY;
+    float Factor = 1.f;
+    if (DrawW > g_ItemFitBoxW * 0.95f && DrawW > 0.f)
+        Factor = g_ItemFitBoxW * 0.95f / DrawW;
+    if (DrawH > g_ItemFitBoxH * 0.95f && DrawH > 0.f && g_ItemFitBoxH * 0.95f / DrawH < Factor)
+        Factor = g_ItemFitBoxH * 0.95f / DrawH;
+
+    // Scaling is around Position: the drawing's center moves toward Position's projection.
+    int px, py;
+    ProjectWorldToScreen(Position, &px, &py);
+    float CenterX = px + ((MinX + MaxX) * 0.5f - px) * Factor;
+    float CenterY = py + ((MinY + MaxY) * 0.5f - py) * Factor;
+    int NewX = (int)(px + (g_ItemFitBoxX + g_ItemFitBoxW * 0.5f - CenterX));
+    int NewY = (int)(py + (g_ItemFitBoxY + g_ItemFitBoxH * 0.5f - CenterY));
+
+    vec3_t Target;
+    vec3_t Direction;
+    CreateScreenVector(NewX, NewY, Target);     // also rewrites MousePosition (the camera; same value)
+    Direction[0] = Target[0] - MousePosition[0];
+    Direction[1] = Target[1] - MousePosition[1];
+    Direction[2] = Target[2] - MousePosition[2];
+    VectorMA(MousePosition, Ratio, Direction, Position);
+
+    *Scale *= Factor;
+}
+#endif
+
 void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Select, int PickUp)
 {
     float Scale;
@@ -6623,6 +6696,14 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
 
     b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
 
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+    if (g_ItemFitBoxValid)
+    {
+        g_ItemFitBoxValid = false;
+        FitItemModelToBox(b, Position, Ratio, &Scale);
+    }
+#endif
+
     Armor.Object.Type = (short)Type;
     ItemObjectAttribute(&Armor.Object);
     Armor.Object.Position[0] = Position[0];
@@ -6660,7 +6741,24 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
 // branch 0x100 do the same computation (two blocks in the binary).
 //
 // SpdMu97x graft point (SPD_ITEM_EXTENDED): 0x004DD2F9 (extended ranges).
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+static void RenderItemInBoxBody(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8);
+
 void RenderItemInBox(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+{
+    g_ItemFitBoxX = x;
+    g_ItemFitBoxY = y;
+    g_ItemFitBoxW = Width;
+    g_ItemFitBoxH = Height;
+    g_ItemFitBoxValid = true;
+    RenderItemInBoxBody(x, y, Width, Height, Type, Level, Param7, Param8);
+    g_ItemFitBoxValid = false;  // paths that exit without drawing
+}
+
+static void RenderItemInBoxBody(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+#else
+void RenderItemInBox(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+#endif
 {
     vec3_t Position;
     BYTE   Select = 0;
@@ -10057,7 +10155,7 @@ void RenderCharacterInfoWindow(int x, int y)
     RenderText(x + 0xE, y + 0xF0, Text, (unsigned int)WindowWidth * 70 / 640, true, 0);
     SelectObject(g_hTextMeasureDC, g_hFontNormal);
 
-    sprintf(Text, GlobalText[211], (WORD)CharacterAttribute->Life, (WORD)CharacterAttribute->LifeMax);
+    sprintf(Text, GlobalText[211], (int)HeroLife, (int)HeroLifeMax);   // FIX HP 32 bits (2026-12-03)
     g_dwTextBackColor_RGBA = 0x80000000;
     g_dwTextColor_RGBA     = 0xFFFFFFFF;
     RenderText(x + 0x18, y + 0x104, Text, (unsigned int)WindowWidth * 130 / 640, false, 0);
@@ -10069,7 +10167,7 @@ void RenderCharacterInfoWindow(int x, int y)
     RenderText(x + 0xE, y + 0x12C, Text, (unsigned int)WindowWidth * 70 / 640, true, 0);
     SelectObject(g_hTextMeasureDC, g_hFontNormal);
 
-    sprintf(Text, GlobalText[213], (WORD)CharacterAttribute->Mana, (WORD)CharacterAttribute->ManaMax);
+    sprintf(Text, GlobalText[213], (int)HeroMana, (int)HeroManaMax);   // FIX MP 32 bits (2026-12-03)
     g_dwTextBackColor_RGBA = 0x80000000;
     g_dwTextColor_RGBA     = 0xFFFFFFFF;
     RenderText(x + 0x18, y + 0x140, Text, (unsigned int)WindowWidth * 130 / 640, false, 0);

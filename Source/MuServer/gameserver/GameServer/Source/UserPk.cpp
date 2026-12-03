@@ -716,12 +716,12 @@ void gObjMonsterDieLifePlus(LPOBJECTSTRUCT lpObj, LPOBJECTSTRUCT lpTartObj)
 	}
 
 	if( lpObj->Life > (lpObj->MaxLife+lpObj->AddLife)) lpObj->Life = (lpObj->MaxLife+lpObj->AddLife);
-	GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+	GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 
 	if( lpObj->MonsterDieGetMana )
 	{
 		if( lpObj->Mana > (lpObj->MaxMana+lpObj->AddMana)) lpObj->Mana = (lpObj->MaxMana+lpObj->AddMana);
-		GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+		GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 	}
 }
 

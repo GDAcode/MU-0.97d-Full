@@ -96,8 +96,11 @@ BOOL WzUdp::RecvSet(int port)
 	m_Port						= port;
     m_SockAddr.sin_port			= htons(port);
 	m_SockAddr.sin_family		= AF_INET;
-    m_SockAddr.sin_addr.s_addr	= htonl(INADDR_ANY);
-	
+	// SECURITY FIX (2026-12-03): was INADDR_ANY. The only receiver is the Chaos Event reply port (60006),
+	// whose packets are trusted without checking the sender (forged Devil Square invitations / prize
+	// broadcasts). The event server runs on this machine (commonserver.cfg), so listen on 127.0.0.1 only.
+    m_SockAddr.sin_addr.s_addr	= htonl(INADDR_LOOPBACK);
+
 	if( bind(m_Socket, (SOCKADDR *)&m_SockAddr, sizeof(m_SockAddr)) == SOCKET_ERROR )
     {		
 		return FALSE;

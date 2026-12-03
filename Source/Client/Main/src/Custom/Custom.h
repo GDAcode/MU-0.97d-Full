@@ -187,3 +187,12 @@
 //   - huge values make the screenshot buffer (ZzzOpenglUtil.cpp) overflow its size computation.
 //   - the fix clamps the resolution read from Settings.ini to 320x240 .. 7680x4320.
 #define CUSTOM_FIX_SETTINGS_RANGE
+
+// Item models larger than their inventory cells (2026-12-03, reported in game: Gladius).
+//   - RenderItem3D draws every weapon with one fixed scale (0.0025) made for the original 0.97d models; the
+//     distribution's models (custom swords, maces...) are bigger and are drawn over the neighbor cells, even
+//     though the item takes only its Width x Height cells (same size in Item.bmd and on the server).
+//   - the fix: RenderItemInBox passes its box to RenderItem3D, which projects the model's vertices on the
+//     screen; if the drawing leaves the box by more than a margin, the scale is reduced and the drawing is
+//     centered in the box. Models that already fit (all the original ones) are drawn exactly as before.
+#define CUSTOM_FIX_ITEM_BOX_FIT

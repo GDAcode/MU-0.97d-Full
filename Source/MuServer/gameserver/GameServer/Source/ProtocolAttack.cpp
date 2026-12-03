@@ -561,7 +561,7 @@ void CGPosMagicAttackRecv(LPPMSG_POSMAGIC lpMsg, int aIndex)
 			lpObj->UseMagicTime   = GetTickCount();
 			lpObj->UseMagicCount  = 0;
 			lpObj->Mana = (float)usemana;
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0);
 		}
 	}
 }
@@ -635,7 +635,7 @@ void CGTeleportRecv(LPPMSG_TELEPORT lpMsg, int aIndex)
 					gObjTeleportMagicUse(aIndex, x, y);
 					lpObj->Mana = (float)usemana;
 					lpObj->BP   = usebp;
-					GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+					GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 				}
 			}
 		}
@@ -988,5 +988,5 @@ void CGTargetTeleportRecv(LPBYTE aRecv, int aIndex)
 	gObjTeleportMagicUse(iTargetIndex, x, y);
 	lpObj->Mana = (float)usemana;
 	lpObj->BP   = usebp;
-	GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+	GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 }

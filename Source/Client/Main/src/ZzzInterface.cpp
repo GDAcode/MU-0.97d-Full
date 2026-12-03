@@ -3873,7 +3873,7 @@ bool SkillWarrior(CHARACTER* c, ITEM* sItem)
     if (Pre)
     {
         GetSkillInformation(Skill, 1, NULL, &iMana, NULL, &iSkillMana);
-        if ((int)CharacterAttribute->Mana < iMana)          // signed CMP on (int)(WORD)Mana
+        if ((int)HeroMana < iMana)          // signed CMP on (int)(WORD)Mana
         {
             Index = FindPotionSlotByCategory(3);
             if (Index == -1)
@@ -3908,7 +3908,7 @@ bool SkillWarrior(CHARACTER* c, ITEM* sItem)
         }
 
         GetSkillInformation(sItem->Special[i], 1, NULL, &iMana, NULL, NULL);
-        if ((int)CharacterAttribute->Mana < iMana)
+        if ((int)HeroMana < iMana)
         {
             Index = FindPotionSlotByCategory(3);
             if (Index == -1)
@@ -4008,7 +4008,7 @@ bool SkillElf(CHARACTER* c, ITEM* p)
         }
 
         GetSkillInformation(Spe, 1, NULL, &iMana, NULL, &iSkillMana);
-        if ((int)CharacterAttribute->Mana < iMana)
+        if ((int)HeroMana < iMana)
         {
             Index = FindPotionSlotByCategory(3);
             if (Index == -1)
@@ -5775,7 +5775,7 @@ L_0049a806:
         goto L_0049c667;                                // 0x0049A814
 
     GetSkillInformation(Skill, 1, NULL, &iMana, NULL, &iSkillMana);    // 0x0049A87E
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x0049A89D (signed int; Mana is WORD)
+    if (iMana <= (int)HeroMana)         // 0x0049A89D (signed int; Mana is WORD)
         goto L_0049af31;
 
     // insufficient mana: uses a mana potion
@@ -5975,7 +5975,7 @@ L_0049cea7:
 L_0049cee6:                                             // Skill 0x29
     c->Object.Angle[2] = (float)CreateAngle(c->Object.Position[0], c->Object.Position[1],
                                             c->TargetPosition[0], c->TargetPosition[1]);   // 0x0049CF03
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x0049CF20 (signed int; Mana is WORD)
+    if (iMana <= (int)HeroMana)         // 0x0049CF20 (signed int; Mana is WORD)
         goto L_0049d5a3;
     Temp38 = FindPotionSlotByCategory(3);               // 0x0049CF28 (stored before the test)
     if (Temp38 == -1)                                   // 0x0049CF37
@@ -6004,7 +6004,7 @@ L_0049d5a3:                                             // enough mana
 L_0049ded9:                                             // Skill 0x37
     c->Object.Angle[2] = (float)CreateAngle(c->Object.Position[0], c->Object.Position[1],
                                             c->TargetPosition[0], c->TargetPosition[1]);   // 0x0049DEE0-0x0049DEFB
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x0049DF12 (signed int; Mana is WORD)
+    if (iMana <= (int)HeroMana)         // 0x0049DF12 (signed int; Mana is WORD)
         goto L_0049e596;
     Temp38 = FindPotionSlotByCategory(3);               // 0x0049DF18
     if (Temp38 == -1)                                   // 0x0049DF29
@@ -6044,7 +6044,7 @@ L_0049e596:                                             // Skill 0x37, enough ma
     goto L_004a0f83;                                             // 0x0049F04A
 
 L_0049f04f:                                             // Skill 0x30
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x0049F05B (signed int)
+    if (iMana <= (int)HeroMana)         // 0x0049F05B (signed int)
         goto L_0049f6de;
     Temp38 = FindPotionSlotByCategory(3);               // 0x0049F061
     if (Temp38 == -1)                                   // 0x0049F072
@@ -6072,7 +6072,7 @@ L_0049f6de:                                             // Skill 0x30, enough ma
 L_0049fe49:                                             // Skill 0x2A
     c->Object.Angle[2] = (float)CreateAngle(c->Object.Position[0], c->Object.Position[1],
                                             c->TargetPosition[0], c->TargetPosition[1]);   // 0x0049FE50-0x0049FE6B
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x0049FE82 (signed int)
+    if (iMana <= (int)HeroMana)         // 0x0049FE82 (signed int)
         goto L_004a0502;
     Temp38 = FindPotionSlotByCategory(3);               // 0x0049FE88
     if (Temp38 == -1)                                   // 0x0049FE99
@@ -6119,7 +6119,7 @@ L_004a0fd2:
     // DELIBERATE DEVIATION: without the CharacterMachine protection (0x004A0FEB-0x004A1061).
     Skill = CharacterAttribute->Skill[Hero->CurrentSkill];     // 0x004A1061-0x004A1079
     GetSkillInformation(Skill, 1, NULL, &iMana, NULL, &iSkillMana);    // 0x004A1092
-    if (iMana <= (int)CharacterAttribute->Mana)         // 0x004A10AB (signed int; Mana is WORD)
+    if (iMana <= (int)HeroMana)         // 0x004A10AB (signed int; Mana is WORD)
         goto L_004a17a9;
     Temp38 = FindPotionSlotByCategory(3);               // 0x004A10B1
     if (Temp38 == -1)                                   // 0x004A10C2
@@ -9581,14 +9581,15 @@ void RenderInterfaceLifeMana(void)
     char Text[100];
 
     // Zero-extended WORDs; Life / Mana capped at the maximum (signed comparison, values 0..65535).
-    LifeMax = CharacterAttribute->LifeMax;
-    Life = CharacterAttribute->Life;
+    // FIX HP 32 bits (2026-12-03): real values (the WORDs wrapped above 65535).
+    LifeMax = (int)HeroLifeMax;
+    Life = (int)HeroLife;
     if (Life >= LifeMax)
     {
         Life = LifeMax;
     }
-    ManaMax = CharacterAttribute->ManaMax;
-    Mana = CharacterAttribute->Mana;
+    ManaMax = (int)HeroManaMax;    // FIX MP 32 bits (2026-12-03)
+    Mana = (int)HeroMana;
     if (Mana >= ManaMax)
     {
         Mana = ManaMax;
@@ -9599,7 +9600,7 @@ void RenderInterfaceLifeMana(void)
     LifeEmpty = (float)((double)(LifeMax - Life) / (double)LifeMax);
     ManaEmpty = (float)((double)(ManaMax - Mana) / ManaMax);
 
-    if ((WORD)Life > 0)
+    if (Life > 0)
     {
         // Life / LifeMax stays on the stack (never written).
         double LifeRate = (double)Life / (double)LifeMax;
@@ -9724,8 +9725,8 @@ void RenderInterfaceLifeMana(void)
     glColor3f(1.f, 0.95f, 0.75f);
 
     // Raw re-read (without the cap at the maximum): MOV AX,word ptr [ECX + 0x1C] / [EAX + 0x1E].
-    RenderNumber2D(100.f, 467.f, CharacterAttribute->Life, 9.f, 10.f);
-    RenderNumber2D(540.f, 467.f, CharacterAttribute->Mana, 9.f, 10.f);
+    RenderNumber2D(100.f, 467.f, (int)HeroLife, 9.f, 10.f);   // FIX HP 32 bits (2026-12-03)
+    RenderNumber2D(540.f, 467.f, (int)HeroMana, 9.f, 10.f);   // FIX MP 32 bits (2026-12-03)
 
     for (int i = 0; i < 3; i++)
     {

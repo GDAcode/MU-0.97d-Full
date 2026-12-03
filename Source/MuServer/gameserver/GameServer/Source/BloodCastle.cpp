@@ -1592,8 +1592,8 @@ int	CBloodCastle::LevelUp (int iIndex, int iAddExp)
 	short MaxAddPoint	= 0;
 	gObjGetStatPointState(gObj[iIndex].m_Index, AddPoint, MaxAddPoint);
 	GCLevelUpMsgSend(gObj[iIndex].m_Index, gObj[iIndex].Level, gObj[iIndex].LevelUpPoint,
-					 (WORD)(gObj[iIndex].MaxLife+gObj[iIndex].AddLife),
-					 (WORD)(gObj[iIndex].MaxMana+gObj[iIndex].AddMana),
+					 (int)(gObj[iIndex].MaxLife+gObj[iIndex].AddLife),
+					 (int)(gObj[iIndex].MaxMana+gObj[iIndex].AddMana),
 					 gObj[iIndex].MaxBP+gObj[iIndex].AddBP,
 					 AddPoint, MaxAddPoint);
 

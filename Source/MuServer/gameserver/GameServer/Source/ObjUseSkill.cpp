@@ -155,7 +155,7 @@ void CObjUseSkill::UseSkill(int aIndex, CMagicInf *lpMagic, BYTE x, BYTE y, BYTE
 	lpObj->UseMagicCount  = 0;
 	lpObj->Mana = (float)usemana;
 	lpObj->BP   = usebp;
-	GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+	GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 
 	PMSG_DURATION_MAGIC_SEND	pMsg;
 
@@ -194,7 +194,7 @@ void CObjUseSkill::UseSkill(int aIndex, int aTargetIndex, CMagicInf *lpMagic)
 		lpObj->UseMagicCount  = 0;
 		lpObj->Mana = (float)usemana;
 		lpObj->BP   = usebp;
-		GCManaSend(aIndex, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+		GCManaSend(aIndex, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 	}
 }
 
@@ -340,7 +340,7 @@ void CObjUseSkill::KnightSkillAddLife(int aIndex, int skill_level)
 
 		lpObj->AddLife -= (short)lpObj->m_SkillAddLife;
 		lpObj->AddLife += (short)iaddlife;
-		GCReFillSend(lpObj->m_Index, (WORD)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
+		GCReFillSend(lpObj->m_Index, (int)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
 
 		lpObj->m_SkillAddLife     = iaddlife;
 		lpObj->m_SkillAddLifeTime = iLifeTime;
@@ -359,7 +359,7 @@ void CObjUseSkill::KnightSkillAddLife(int aIndex, int skill_level)
 
 				lpPartyObj->AddLife -= (short)lpPartyObj->m_SkillAddLife;
 				lpPartyObj->AddLife += (short)iaddlife;
-				GCReFillSend(lpPartyObj->m_Index, (WORD)(lpPartyObj->MaxLife+lpPartyObj->AddLife), 0xFE, 0);
+				GCReFillSend(lpPartyObj->m_Index, (int)(lpPartyObj->MaxLife+lpPartyObj->AddLife), 0xFE, 0);
 
 				lpPartyObj->m_SkillAddLife     = iaddlife;
 				lpPartyObj->m_SkillAddLifeTime = 60;
@@ -480,7 +480,7 @@ void CObjUseSkill::SkillHealing(int aIndex, int aTargetIndex, int skill_level)
 	}
 	if( lpTargetObj->Type == OBJTYPE_CHARACTER )
 	{
-		GCReFillSend(lpTargetObj->m_Index, (WORD)lpTargetObj->Life, 0xFF, 0);
+		GCReFillSend(lpTargetObj->m_Index, (int)lpTargetObj->Life, 0xFF, 0);
 		GCMagicAttackNumberSend(lpObj, AT_SKILL_HEALING, lpTargetObj->m_Index, TRUE);
 	}
 	else if( lpTargetObj->m_RecallMon >= 0 )

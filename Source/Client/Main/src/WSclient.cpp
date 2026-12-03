@@ -1062,10 +1062,11 @@ void ReceiveCharacterInfo(BYTE* ReceiveBuffer, BOOL bEncrypted)
     CharacterAttribute->Dexterity      = *(WORD*)(ReceiveBuffer + 0x14);
     CharacterAttribute->Vitality       = *(WORD*)(ReceiveBuffer + 0x16);
     CharacterAttribute->Energy         = *(WORD*)(ReceiveBuffer + 0x18);
-    CharacterAttribute->Life           = *(WORD*)(ReceiveBuffer + 0x1A);
-    CharacterAttribute->LifeMax        = *(WORD*)(ReceiveBuffer + 0x1C);
-    CharacterAttribute->Mana           = *(WORD*)(ReceiveBuffer + 0x1E);
-    CharacterAttribute->ManaMax        = *(WORD*)(ReceiveBuffer + 0x20);
+    // FIX HP 32 bits (2026-12-03): the real values come at +0x34 / +0x38 (the WORDs at +0x1A / +0x1C wrapped).
+    SetHeroLife(*(DWORD*)(ReceiveBuffer + 0x34));
+    SetHeroLifeMax(*(DWORD*)(ReceiveBuffer + 0x38));
+    SetHeroMana(*(DWORD*)(ReceiveBuffer + 0x3C));       // FIX MP 32 bits (2026-12-03): real values at +0x3C / +0x40
+    SetHeroManaMax(*(DWORD*)(ReceiveBuffer + 0x40));
     CharacterAttribute->SkillMana      = *(WORD*)(ReceiveBuffer + 0x22);
     CharacterAttribute->SkillManaMax   = *(WORD*)(ReceiveBuffer + 0x24);
     CharacterAttribute->Ability        = 0;
@@ -1143,8 +1144,8 @@ void ReceiveRevival(BYTE* ReceiveBuffer)
     Teleport = 0;
     Hero->Object.Live = 0;
 
-    CharacterAttribute->Life = *(WORD*)(ReceiveBuffer + 0x8);
-    CharacterAttribute->Mana = *(WORD*)(ReceiveBuffer + 0xA);
+    SetHeroLife(*(DWORD*)(ReceiveBuffer + 0x18));     // FIX HP 32 bits (2026-12-03): real value at +0x18
+    SetHeroMana(*(DWORD*)(ReceiveBuffer + 0x1C));     // FIX MP 32 bits (2026-12-03): real value at +0x1C
     CharacterAttribute->SkillMana = *(WORD*)(ReceiveBuffer + 0xC);
     CharacterAttribute->Experience = *(DWORD*)(ReceiveBuffer + 0x10);
     CharacterMachine->Gold = *(DWORD*)(ReceiveBuffer + 0x14);
@@ -2460,14 +2461,7 @@ void ReceiveDamage(BYTE* ReceiveBuffer)
 {
     int Damage = (ReceiveBuffer[4] << 8) + ReceiveBuffer[5];
 
-    if ((int)CharacterAttribute->Life >= Damage)    // signed CMP / JL
-    {
-        CharacterAttribute->Life = (WORD)(CharacterAttribute->Life - Damage);
-    }
-    else
-    {
-        CharacterAttribute->Life = 0;
-    }
+    DamageHeroLife((DWORD)Damage);                  // FIX HP 32 bits (2026-12-03)
 }
 
 // @ 0x0042A2D0 - head code 0x15 (C1): damage to a character. [3]/[4] key (bit 15 = hit with
@@ -2514,14 +2508,7 @@ void ReceiveAttackDamage(BYTE* ReceiveBuffer)
 
         if (Key == HeroKeyEx)
         {
-            if ((WORD)Damage < CharacterAttribute->Life)
-            {
-                CharacterAttribute->Life -= (WORD)Damage;
-            }
-            else
-            {
-                CharacterAttribute->Life = 0;
-            }
+            DamageHeroLife((WORD)Damage);   // FIX HP 32 bits (2026-12-03)
         }
 
         c->Hit = (WORD)Damage;
@@ -2530,14 +2517,7 @@ void ReceiveAttackDamage(BYTE* ReceiveBuffer)
 
     if (Key == HeroKeyEx)
     {
-        if ((WORD)Damage < CharacterAttribute->Life)
-        {
-            CharacterAttribute->Life -= (WORD)Damage;
-        }
-        else
-        {
-            CharacterAttribute->Life = 0;
-        }
+        DamageHeroLife((WORD)Damage);       // FIX HP 32 bits (2026-12-03)
 
         if ((o->ViewSkillState & 0x100) == 0x100)
         {
@@ -3311,15 +3291,7 @@ void ReceiveMagicPosition(BYTE* ReceiveBuffer)
             if (Key == HeroKeyEx)
             {
                 WORD Damage = Target->Hit;
-                WORD Life = CharacterAttribute->Life;
-                if (Damage < Life)
-                {
-                    CharacterAttribute->Life = Life - Damage;
-                }
-                else
-                {
-                    CharacterAttribute->Life = 0;
-                }
+                DamageHeroLife(Damage);     // FIX HP 32 bits (2026-12-03)
             }
         }
     }
@@ -3900,10 +3872,11 @@ void ReceiveLevelUp(BYTE* ReceiveBuffer)
 {
     CharacterAttribute->Level = *(WORD*)(ReceiveBuffer + 0x4);
     CharacterAttribute->LevelUpPoint = *(WORD*)(ReceiveBuffer + 0x6);
-    CharacterAttribute->LifeMax = *(WORD*)(ReceiveBuffer + 0x8);
-    CharacterAttribute->ManaMax = *(WORD*)(ReceiveBuffer + 0xA);
-    CharacterAttribute->Life = *(WORD*)(ReceiveBuffer + 0x8);
-    CharacterAttribute->Mana = *(WORD*)(ReceiveBuffer + 0xA);
+    // FIX HP 32 bits (2026-12-03): real LifeMax at +0x14 (the WORD at +0x8 wrapped).
+    SetHeroLifeMax(*(DWORD*)(ReceiveBuffer + 0x14));
+    SetHeroManaMax(*(DWORD*)(ReceiveBuffer + 0x18));  // FIX MP 32 bits (2026-12-03): real value at +0x18
+    SetHeroLife(HeroLifeMax);
+    SetHeroMana(HeroManaMax);
     CharacterAttribute->SkillManaMax = *(WORD*)(ReceiveBuffer + 0xC);
     CharacterAttribute->AddPoint = *(WORD*)(ReceiveBuffer + 0xE);
     CharacterAttribute->MaxAddPoint = *(WORD*)(ReceiveBuffer + 0x10);
@@ -3945,18 +3918,20 @@ void ReceiveAddPoint(BYTE* ReceiveBuffer)
             break;
         case 2:
             {
-                WORD LifeMaxNovo = *(WORD*)(ReceiveBuffer + 6);
+                // FIX HP 32 bits (2026-12-03): real value at +0x0C (the WORD at +6 wrapped).
+                DWORD LifeMaxNovo = *(DWORD*)(ReceiveBuffer + 0x0C);
 
                 CharacterAttribute->Vitality++;
-                CharacterAttribute->LifeMax = LifeMaxNovo;
+                SetHeroLifeMax(LifeMaxNovo);
             }
             break;
         case 3:
             {
-                WORD ManaMaxNovo = *(WORD*)(ReceiveBuffer + 6);
+                // FIX MP 32 bits (2026-12-03): real value at +0x0C (the WORD at +6 wrapped).
+                DWORD ManaMaxNovo = *(DWORD*)(ReceiveBuffer + 0x0C);
 
                 CharacterAttribute->Energy++;
-                CharacterAttribute->ManaMax = ManaMaxNovo;
+                SetHeroManaMax(ManaMaxNovo);
             }
             break;
         }
@@ -3981,11 +3956,12 @@ void ReceiveLife(BYTE* ReceiveBuffer)
     int IPos = ReceiveBuffer[3];
     switch (IPos)
     {
+    // FIX HP 32 bits (2026-12-03): real value at +0x08 ([4]/[5] wrapped above 65535).
     case 0xFF:
-        CharacterAttribute->Life = (WORD)((ReceiveBuffer[4] << 8) + ReceiveBuffer[5]);
+        SetHeroLife(*(DWORD*)(ReceiveBuffer + 0x8));
         break;
     case 0xFE:
-        CharacterAttribute->LifeMax = (WORD)((ReceiveBuffer[4] << 8) + ReceiveBuffer[5]);
+        SetHeroLifeMax(*(DWORD*)(ReceiveBuffer + 0x8));
         break;
     case 0xFD:
         EnableUse = 0;
@@ -4022,17 +3998,17 @@ void ReceiveMana(BYTE* ReceiveBuffer)
     int IPos = ReceiveBuffer[3];
     if (IPos == 0xFE)
     {
-        CharacterAttribute->ManaMax = (WORD)((ReceiveBuffer[4] << 8) + ReceiveBuffer[5]);
+        SetHeroManaMax(*(DWORD*)(ReceiveBuffer + 0x8));     // FIX MP 32 bits (2026-12-03): real value at +8
         CharacterAttribute->SkillManaMax = (WORD)((ReceiveBuffer[6] << 8) + ReceiveBuffer[7]);
     }
     else if (IPos == 0xFF)
     {
-        CharacterAttribute->Mana = (WORD)((ReceiveBuffer[4] << 8) + ReceiveBuffer[5]);
+        SetHeroMana(*(DWORD*)(ReceiveBuffer + 0x8));        // FIX MP 32 bits (2026-12-03)
         CharacterAttribute->SkillMana = (WORD)((ReceiveBuffer[6] << 8) + ReceiveBuffer[7]);
     }
     else
     {
-        CharacterAttribute->Mana = (WORD)((ReceiveBuffer[4] << 8) + ReceiveBuffer[5]);
+        SetHeroMana(*(DWORD*)(ReceiveBuffer + 0x8));        // FIX MP 32 bits (2026-12-03)
 
         ITEM* pItem = &InventoryItems[IPos - 12];
         if (pItem->Durability > 0)
@@ -6523,10 +6499,28 @@ void ProtocolRecvDispatch(void)
                 Size = 0;
             if (Size > MAX_RECVBUF)
                 Size = MAX_RECVBUF;
-            memmove(s_bySafe, ReceiveBuffer, Size);
-            memset(s_bySafe + Size, 0, sizeof(s_bySafe) - Size);
+            // FIX (2026-12-03): for a decrypted C3 / C4, Size is the decrypted length (serial + head code + data),
+            // 1 / 2 bytes SHORTER than the rebuilt C1 / C2 packet (header of 2 / 3 bytes in place of the serial).
+            // Copying only Size bytes zeroed the LAST byte of every encrypted packet - in the item move result
+            // (0x24) that is byte [3] of the item (bit 0x100 of the type and the excellent options): a Large Healing
+            // Potion (0x1C3) came back as a Fairy Shield (0xC3). Size itself is left as the original has it.
+            int CopySize = Size;
+            int CopyMax = MAX_RECVBUF;
+            if (ReceiveBuffer == &byDec[1])
+            {
+                CopySize = Size + 1;
+                CopyMax = MAX_RECVBUF - 1;
+            }
+            else if (ReceiveBuffer == &byDec[0])
+            {
+                CopySize = Size + 2;
+            }
+            if (CopySize > CopyMax)
+                CopySize = CopyMax;
+            memmove(s_bySafe, ReceiveBuffer, CopySize);
+            memset(s_bySafe + CopySize, 0, sizeof(s_bySafe) - CopySize);
             ReceiveBuffer = s_bySafe;
-            g_iRecvPacketSize = Size;
+            g_iRecvPacketSize = CopySize;
             RecvClampListCount(HeadCode, ReceiveBuffer);
         }
 #endif
@@ -7362,14 +7356,7 @@ void ProtocolRecvDispatch(void)
             {
                 int Damage = (ReceiveBuffer[4] << 8) + ReceiveBuffer[5];
                 // DELIBERATE DEVIATION (memory protection): see the header (0x004389D0 / 0x00438A04).
-                if ((int)CharacterAttribute->Life >= Damage)   // signed CMP / JL
-                {
-                    CharacterAttribute->Life = (WORD)(CharacterAttribute->Life - Damage);
-                }
-                else
-                {
-                    CharacterAttribute->Life = 0;
-                }
+                DamageHeroLife((DWORD)Damage);  // FIX HP 32 bits (2026-12-03)
                 break;
             }
             case 0x08:
