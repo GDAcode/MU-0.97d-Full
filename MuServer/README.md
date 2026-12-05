@@ -76,10 +76,11 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
   not disconnect players;
 - wings in the character set use the format this `main.exe` reads;
 - the speed-hack kick is on (`IsKickDetecHackCountLimit = 1`, since 2026-12-03, audit N16) and
-  `IsIgnorePacketHackDetect = 0` in `MuServer/Data/commonserver.cfg`. The GameServer requires at least
-  200 ms between skills (`MinimumAttackSpeedTime`), and a character with very high agility can cast
-  faster than that and be disconnected. If legitimate players are kicked, set
-  `IsKickDetecHackCountLimit = 0` (detections are still written to the log).
+  `IsIgnorePacketHackDetect = 0` in `MuServer/Data/commonserver.cfg`. The shortest interval the GameServer
+  accepts between attacks or skills is `MinimumAttackSpeedTime = 60` ms (it was 200): a character with full
+  agility (32767) attacks every 2 client frames, about 80 ms (70 to 84 ms measured on the server), so it
+  is not disconnected; only a client faster than that is. With less agility the limit is still
+  `AttackSpeedTimeLimit - speed x DecTimePerAttackSpeed`. To only log, set `IsKickDetecHackCountLimit = 0`.
 
 ## 4. Tools (`MuServer/tools/`)
 

@@ -6501,6 +6501,10 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
         }
     }
 
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+    // Resting angle, before the spin below: the fit to the box is measured with it (see the call).
+    float FitRestAngle = ObjectSelect.Angle[1];
+#endif
     if (Select == 1)
     {
         ObjectSelect.Angle[1] = WorldTime * 0.45f;
@@ -6694,15 +6698,33 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
         Scale = 0.0025f;
     }
 
-    b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
-
 #ifdef CUSTOM_FIX_ITEM_BOX_FIT
+    // FIX (2026-12-04, found in game): the fit was measured with the pose of the frame. A selected item spins
+    // (Angle[1] = WorldTime * 0.45f above), so its projected size changed every frame and the scale and the
+    // center followed it: wings and swords moved back and forth while spinning. The fit is now measured with the
+    // resting angle, the same every frame; the spin only turns the model, as in the original.
     if (g_ItemFitBoxValid)
     {
         g_ItemFitBoxValid = false;
-        FitItemModelToBox(b, Position, Ratio, &Scale);
+        float SpinAngle = ObjectSelect.Angle[1];
+        ObjectSelect.Angle[1] = FitRestAngle;
+        b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
+        // FIX (2026-12-04, found in game): an item in the hand (PickUp) is drawn nearer the camera (Ratio 0.07
+        // in place of 0.1), so it looks bigger, as the armor pieces do. Measured at that distance it left the box
+        // and was shrunk below its size in the cell. The fit is measured at the resting distance and the result
+        // is then brought nearer along the same line, so every item grows by the same amount when picked.
+        vec3_t FitPosition;
+        VectorMA(MousePosition, 0.1f, Direction, FitPosition);
+        FitItemModelToBox(b, FitPosition, 0.1f, &Scale);
+        float Near = Ratio / 0.1f;
+        Position[0] = MousePosition[0] + (FitPosition[0] - MousePosition[0]) * Near;
+        Position[1] = MousePosition[1] + (FitPosition[1] - MousePosition[1]) * Near;
+        Position[2] = MousePosition[2] + (FitPosition[2] - MousePosition[2]) * Near;
+        ObjectSelect.Angle[1] = SpinAngle;
     }
 #endif
+
+    b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
 
     Armor.Object.Type = (short)Type;
     ItemObjectAttribute(&Armor.Object);
