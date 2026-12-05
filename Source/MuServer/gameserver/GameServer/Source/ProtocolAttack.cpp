@@ -219,7 +219,7 @@ void CGAttack(LPPMSG_ATTACK lpMsg, int aIndex)
 	}
 
 	lpTargetObj = &gObj[usernumber];
-	lpObj->Dir  = lpMsg->DirDis;
+	lpObj->Dir  = lpMsg->DirDis & 0x07;	// SECURITY FIX N10 (2026-12-03): 8 directions only
 	
 	GCActionSend(lpObj, lpMsg->AttackAction, aIndex);
 	gObjAttack(lpObj, lpTargetObj, NULL, 0, 0);
@@ -380,7 +380,7 @@ void CGActionRecv(LPPMSG_ACTION lpMsg, int aIndex)
 	pResult.NumberL = LOBYTE(aIndex);
 
 	lpObj->m_ActionNumber = lpMsg->ActionNumber;
-	lpObj->Dir            = lpMsg->Dir;
+	lpObj->Dir            = lpMsg->Dir & 0x07;	// SECURITY FIX N10 (2026-12-03): 8 directions only
 	pResult.Dir           = lpObj->Dir;
 
 	if( lpObj->m_ActionNumber == AT_SIT1 )
@@ -561,7 +561,7 @@ void CGPosMagicAttackRecv(LPPMSG_POSMAGIC lpMsg, int aIndex)
 			lpObj->UseMagicTime   = GetTickCount();
 			lpObj->UseMagicCount  = 0;
 			lpObj->Mana = (float)usemana;
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0);
 		}
 	}
 }
@@ -635,7 +635,7 @@ void CGTeleportRecv(LPPMSG_TELEPORT lpMsg, int aIndex)
 					gObjTeleportMagicUse(aIndex, x, y);
 					lpObj->Mana = (float)usemana;
 					lpObj->BP   = usebp;
-					GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+					GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 				}
 			}
 		}
@@ -945,6 +945,10 @@ void CGTargetTeleportRecv(LPBYTE aRecv, int aIndex)
 
 	lpMagic = gObjGetMagicSearch(lpObj, 15);
 
+	// SECURITY FIX N12 (2026-12-03): check the skill before anything else, and never send 0x1C to the
+	// target when the request is refused (it froze any player and flooded the log).
+	if( lpMagic == NULL ) return;
+
 	if( gObjIsConnectedGP(iTargetIndex) == FALSE )
 	{
 		LogAddC(LOGC_RED, "[%s][%s] Try Target Teleport Not Move Area [%d,%d]", lpObj->AccountID, lpObj->Name, x, y);
@@ -962,18 +966,14 @@ void CGTargetTeleportRecv(LPBYTE aRecv, int aIndex)
 		gObjCalDistance(lpObj, lpTargetObj) > 15 ||
 		abs((int)lpObj->X - (int)x) > 15 || abs((int)lpObj->Y - (int)y) > 15 )
 	{
-		GCTeleportSend(lpTargetObj, 0, lpTargetObj->MapNumber, (BYTE)lpTargetObj->X, (BYTE)lpTargetObj->Y, lpTargetObj->Dir);
 		return;
 	}
 
 	if( gObjCheckTeleportArea(iTargetIndex, x, y) == FALSE )
 	{
 		LogAddC(LOGC_RED, "[%s][%s] Try Target Teleport Not Move Area [%d,%d]", lpObj->AccountID, lpObj->Name, x, y);
-		GCTeleportSend(lpTargetObj, 0, lpTargetObj->MapNumber, (BYTE)lpTargetObj->X, (BYTE)lpTargetObj->Y, lpTargetObj->Dir);
 		return;
 	}
-
-	if( lpMagic == NULL ) return;
 
 	int usemana = gObjMagicManaUse(lpObj, lpMagic);
 	if( usemana < 0 ) return;
@@ -988,5 +988,5 @@ void CGTargetTeleportRecv(LPBYTE aRecv, int aIndex)
 	gObjTeleportMagicUse(iTargetIndex, x, y);
 	lpObj->Mana = (float)usemana;
 	lpObj->BP   = usebp;
-	GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+	GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 }

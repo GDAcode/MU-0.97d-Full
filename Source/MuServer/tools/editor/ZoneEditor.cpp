@@ -2914,11 +2914,20 @@ bool Conecta(const banco::Conexao& c)
 	{
 		Log(ZUI_LOG_ERROR, Fmt(Tr(L"Could not connect to %s on %s: %s", L"Não conectou em %s no %s: %s", L"No se pudo conectar a %s en %s: %s", L"Không kết nối được %s tại %s: %s"),
 			c.banco.c_str(), c.host.c_str(), erro.c_str()), true);
+		// SECURITY FIX (2026-12-03) N36: a remote host is only reached encrypted (Banco::Conecta).
+		if (!banco::Banco::HostLocal(c.host))
+			Log(ZUI_LOG_WARNING, Tr(L"Remote host: the editor only connects with encryption (Encrypt=yes) and a certificate trusted by this PC. Install ODBC Driver 18 and a valid certificate on the SQL Server, or use an SSH/VPN tunnel and connect to 127.0.0.1.",
+				L"Host remoto: o editor só conecta com criptografia (Encrypt=yes) e um certificado em que este PC confie. Instale o ODBC Driver 18 e um certificado válido no SQL Server, ou use um túnel SSH/VPN e conecte em 127.0.0.1.",
+				L"Host remoto: el editor solo conecta con cifrado (Encrypt=yes) y un certificado en el que este PC confíe. Instale ODBC Driver 18 y un certificado válido en el SQL Server, o use un túnel SSH/VPN y conecte a 127.0.0.1.",
+				L"Máy chủ từ xa: trình chỉnh sửa chỉ kết nối có mã hóa (Encrypt=yes) và chứng chỉ được PC này tin cậy. Cài ODBC Driver 18 và chứng chỉ hợp lệ trên SQL Server, hoặc dùng đường hầm SSH/VPN và kết nối 127.0.0.1."));
 		AtualizaBarra();
 		return false;
 	}
 	Log(ZUI_LOG_EVENT, Fmt(Tr(L"Connected to %s on %s (%s).", L"Conectado em %s no %s (%s).", L"Conectado a %s en %s (%s).", L"Đã kết nối %s tại %s (%s)."),
 		c.banco.c_str(), c.host.c_str(), g_db.Driver().c_str()), true);
+	if (!banco::Banco::HostLocal(c.host))	// SECURITY FIX (2026-12-03) N36
+		Log(ZUI_LOG_EVENT, Tr(L"Remote host: encrypted connection (Encrypt=yes, certificate validated).", L"Host remoto: conexão criptografada (Encrypt=yes, certificado validado).",
+			L"Host remoto: conexión cifrada (Encrypt=yes, certificado validado).", L"Máy chủ từ xa: kết nối mã hóa (Encrypt=yes, chứng chỉ đã xác thực)."));
 	g_temGuild = g_db.TabelaExiste(L"Guild") && g_db.TabelaExiste(L"GuildMember");
 	{
 		banco::Consulta q(g_db);

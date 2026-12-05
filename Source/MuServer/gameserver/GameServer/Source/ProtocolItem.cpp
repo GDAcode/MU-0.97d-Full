@@ -449,6 +449,14 @@ BOOL CGItemDropRequest(LPPMSG_ITEMTHROW lpMsg, int aIndex, int drop_type)
 		pResult.Result = 0x00;
 	}
 
+	// SECURITY FIX N26 (2026-12-03): the drop point comes from the client and was never compared with the
+	// character: an item could be dropped anywhere on the map (remote hand-over to someone waiting there).
+	// The client drops where the mouse points, inside the visible area, so the limit is the view range.
+	if( abs((int)lpMsg->px - (int)lpObj->X) > 15 || abs((int)lpMsg->py - (int)lpObj->Y) > 15 )
+	{
+		pResult.Result = 0x00;
+	}
+
 	// 0.96.40 (IsItem at 0x00419392): in Icarus you cannot drop what keeps the character in the air
 	if( gObj[aIndex].MapNumber == 10 )
 	{
@@ -837,10 +845,12 @@ void CGInventoryItemMove(LPPMSG_INVENTORYITEMMOVE lpMsg, int aIndex)
 		result = gObjInventoryMoveItem(aIndex, source, target, durSsend, durTsend, lpMsg->sFlag, lpMsg->tFlag, ItemInfo);
 		GCItemMoveResultSend(aIndex, result, target, ItemInfo);
 		
-		if( durSsend )
+		// SECURITY FIX N25 (2026-12-03): source/target are vault (0..119) or chaos box indexes when the flag
+		// is not 0; pInventory has 76 entries. The durability packet only describes inventory slots.
+		if( durSsend && lpMsg->sFlag == 0 && source < MAX_INVENTORY )
 			GCItemDurSend(aIndex, source, (int)lpObj->pInventory[source].m_Durability, 0);
 
-		if( durTsend )
+		if( durTsend && lpMsg->tFlag == 0 && target < MAX_INVENTORY )
 			GCItemDurSend(aIndex, target, (int)lpObj->pInventory[target].m_Durability, 0);
 
 		// 0.96.40 (CGInventoryItemMove, 0x0041A6F0): charges the warehouse fee from the inventory or, if not enough, from the warehouse itself

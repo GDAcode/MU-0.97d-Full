@@ -158,7 +158,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 	{
 		if( gObj[aIndex].m_IfState.type != I_SHOP )
 		{
-			GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+			GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			LogAdd("%s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
 			return;
 		}
@@ -166,7 +166,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 	// 종료중이면 아이템에 손댈수 없게
 	if( gObj[aIndex].CloseType != -1 ) 
 	{		
-		GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+		GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 		LogAdd("%s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
 		return;
 	}
@@ -176,7 +176,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 	if( pos > MAX_INVENTORY-1 ) 
 	{
 		LogAdd(lMsg.Get(497), __FILE__, __LINE__);
-		GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+		GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 		LogAdd("%s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
 		return;
 	}
@@ -184,7 +184,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 	// 위치가 같다면 에러 리턴
 	if( lpMsg->inventoryPos == lpMsg->invenrotyTarget ) 
 	{
-		GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+		GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 		LogAdd("error-L1 : %s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
 		return;
 	}
@@ -197,7 +197,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 		// 0.96.40 (0x00427A70): the duplicated-item test applies to any item, not only to jewels
 		if( gObjInventorySearchSerialNumber(&gObj[aIndex], citem->GetNumber()) == FALSE )
 		{
-			GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+			GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			LogAdd("error-L2 : CopyItem %s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
 			return;
 		}
@@ -207,7 +207,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 		{
 			if( gObjCanItemTouch(&gObj[aIndex], 1) == FALSE )
 			{
-				GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+				GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 				return;
 			}
 		}
@@ -241,7 +241,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 			//gObj[aIndex].Life     += tLife;
 			//if( gObj[aIndex].Life > gObj[aIndex].MaxLife-1 ) gObj[aIndex].Life = gObj[aIndex].MaxLife;
 			
-			//GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, pos, 1);
+			//GCReFillSend(aIndex, (int)gObj[aIndex].Life, pos, 1);
 			//LogAdd("%s(%d) 물약 사용 : %d %f %f %f", gObj[aIndex].Name, aIndex, tLife, gObj[aIndex].MaxLife, gObj[aIndex].FillLifeMax, gObj[aIndex].FillLife);
 			
 			if( gObjSearchItemMinus( &gObj[aIndex], pos, 1) == FALSE )
@@ -275,7 +275,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 			if( gObj[aIndex].Mana > (gObj[aIndex].MaxMana+gObj[aIndex].AddMana)-1 ) gObj[aIndex].Mana = gObj[aIndex].MaxMana+gObj[aIndex].AddMana;
 
 			// 0.96.40 (0x0042814E): position 0xFF, flag 0 and AG along with it (0.78 sent the position and flag 1)
-			GCManaSend(aIndex, (short)gObj[aIndex].Mana, 0xFF, 0, (WORD)gObj[aIndex].BP);
+			GCManaSend(aIndex, (int)gObj[aIndex].Mana, 0xFF, 0, (WORD)gObj[aIndex].BP);
 			
 			if( gObjSearchItemMinus( &gObj[aIndex], pos, 1) == FALSE )
 			{
@@ -339,7 +339,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 			}
 			else
 			{
-				GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+				GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			}
 		}
 		else if( (citem->m_Type >= MAKE_ITEMNUM(15,0)) ||  // 마법 아이템 이라면
@@ -353,11 +353,11 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 			// 32 items per group (was >>4 and &0x0F, from the time of 16).
 			if( gObj[aIndex].Strength < citem->m_RequireStrength )
 			{
-				GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+				GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			}
 			else if( gObj[aIndex].Dexterity < citem->m_RequireDexterity )
 			{
-				GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+				GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			}
 			else if( citem->IsClass(gObj[aIndex].Class, gObj[aIndex].ChangeUP) == FALSE ) 
 			{
@@ -452,7 +452,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 		else
 		{
 			LogAdd("error-L3 : %s return %s %d %d %s", gObj[aIndex].Name, __FILE__, __LINE__, pos, "\xE9\x1F\xF2\x07");	// 0.96.40 (0x00428AB3): the binary passes the address of the CItem::GetName thunk (0x00401E9C), not the name; %s prints the thunk bytes (E9 1F F2 07)
-			GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+			GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 			
 			//char szTemp[256];
 			//wsprintf(szTemp, " %d 번째 아이템 사용 에러", pos);
@@ -461,7 +461,7 @@ void CGUseItemRecv(LPPMSG_USEITEM lpMsg, int aIndex)
 	}
 	else
 	{
-		GCReFillSend(aIndex, (WORD)gObj[aIndex].Life, 0xFD, 1);
+		GCReFillSend(aIndex, (int)gObj[aIndex].Life, 0xFD, 1);
 
 		LogAdd("error-L3 : %s return %s %d %d", gObj[aIndex].Name, __FILE__, __LINE__, pos);
 		//char szTemp[256];

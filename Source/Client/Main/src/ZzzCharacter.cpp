@@ -1005,7 +1005,7 @@ void SetPlayerDie(CHARACTER* c)
     if (c == Hero)
     {
         // DELIBERATE DEVIATION (see the header): the CharacterMachine protection is left out.
-        CharacterAttribute->Life = 0;
+        SetHeroLife(0);     // FIX HP 32 bits (2026-12-03)
     }
 
     if (o->Type == MODEL_PLAYER)

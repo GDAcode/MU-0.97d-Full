@@ -124,6 +124,17 @@ void CGSetQuestState(LPBYTE aRecv, int aIndex)
 	PHeadSetB((LPBYTE)&pMsg, 0xA2, sizeof(pMsg));
 
 	pMsg.QuestIndex = lpMsg->QuestIndex;
+
+	// SECURITY FIX N22 (2026-12-03): only with the quest NPC window open (CQuestInfo::NpcTalk sets
+	// m_IfState type 10). Before, quests could be accepted/completed from anywhere.
+	if( !(lpObj->m_IfState.use && lpObj->m_IfState.type == 10) )
+	{
+		pMsg.Result = 0xFF;
+		pMsg.State = g_QuestInfo.GetQuestStateBYTE(lpObj, lpMsg->QuestIndex);
+		DataSend(aIndex, (LPBYTE)&pMsg, sizeof(pMsg));
+		return;
+	}
+
 	pMsg.Result = g_QuestInfo.SetQuestState(lpObj, lpMsg->QuestIndex, lpMsg->State);
 	pMsg.State = g_QuestInfo.GetQuestStateBYTE(lpObj, lpMsg->QuestIndex);
 

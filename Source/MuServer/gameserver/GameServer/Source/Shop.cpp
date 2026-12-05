@@ -56,7 +56,7 @@ BOOL CShop::InsertItem(int type, int index, int level, int dur, int op1, int op2
 
 	ItemGetSize( itemp, width, height);
 
-	if( width < 0 || height < 0 ) 
+	if( width <= 0 || height <= 0 )	// SECURITY FIX N35 (2026-12-03): zero size would fill no cell
 	{
 		MsgBox(lMsg.Get(566), __FILE__, __LINE__);
 		return FALSE;

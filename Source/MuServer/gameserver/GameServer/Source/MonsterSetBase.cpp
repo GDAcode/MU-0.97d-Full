@@ -171,6 +171,12 @@ void CMonsterSetBase::LoadSetBase(char *filename)
 
 				m_Mp[m_Count].m_Type = (int)TokenNumber;
 				Token = (*GetToken)(); m_Mp[m_Count].m_MapNumber = (BYTE)TokenNumber;
+				if( !MapNumberCheck(m_Mp[m_Count].m_MapNumber) )	// SECURITY FIX N35 (2026-12-03): invalid map index
+				{
+					MsgBox("MonsterSetBase: invalid map number %d %s %d", (int)TokenNumber, __FILE__, __LINE__);
+					fclose(SMDFile);
+					return;
+				}
 				Token = (*GetToken)(); m_Mp[m_Count].m_Dis       = (BYTE)TokenNumber;
 				Token = (*GetToken)(); m_Mp[m_Count].m_X		 = (BYTE)TokenNumber;
 				Token = (*GetToken)(); m_Mp[m_Count].m_Y		 = (BYTE)TokenNumber;

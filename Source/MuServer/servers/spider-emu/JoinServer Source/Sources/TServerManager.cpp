@@ -399,7 +399,14 @@ void CServerManager::DelUserByIndex(int nIndex)
 
 void CServerManager::StuckAccountScan()
 {
-	int ActualTime = GetTickCount();
+	// SECURITY FIX (2026-12-03) (audit N30): this runs on the timer thread, while the packet handlers run on the
+	// IOCP threads with m_GSync held and use the same m_UserObj table and ODBC connection. Take that lock here.
+	// The scan also had three bugs: "<= 15000" removed users that had JUST asked for a map-server move (should be
+	// "> 15000": the move did not complete in 15 s), "==" never cleared the flag, and DelUserByIndex received
+	// iUserNumber (a login counter) instead of the slot index, so a random other account was disconnected.
+	LockRecv();
+	// ----
+	DWORD ActualTime = GetTickCount();
 	// ----
 	for(int i = 0; i != MAX_USER; i++)
 	{
@@ -407,16 +414,21 @@ void CServerManager::StuckAccountScan()
 		// ----
 		if(lpUser->m_bRequestMapSvrMove == true)
 		{
-			if((ActualTime - lpUser->m_nMoveMapTime) <= 15000)
+			if((DWORD)(ActualTime - (DWORD)lpUser->m_nMoveMapTime) > 15000)
 			{
-				lpUser->m_bRequestMapSvrMove == false;
+				lpUser->m_bRequestMapSvrMove = false;
 				// ----
-				DelUserByIndex(lpUser->iUserNumber);
+				char szAccountID[11] = {0};
+				memcpy(szAccountID, lpUser->m_szAccountID, sizeof(lpUser->m_szAccountID));
+				// ----
+				DelUserByIndex(i);
 				// ----
 				g_Log.LogAdd(g_Colors.HotPink(), "[CServerManager][StuckAccountScan] :: Account [%s] was unstucked!",
-					lpUser->m_szAccountID);
+					szAccountID);
 			}
 		}
 	}
+	// ----
+	UnlockRecv();
 }
 //-------------------------------------------------------------------------------------------------------------------------------------------

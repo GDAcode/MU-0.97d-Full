@@ -234,6 +234,63 @@ int CWsctlc::nRecv()
     int lOfs = 0;
     int size = 0;
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x0043CE80 - framing of the received stream (audit C11). The original:
+    // size 0 returns without consuming anything, so the buffer never drains and the queue hangs; a packet larger
+    // than MAX_RECVBUF never fits, the buffer fills up and recv(len 0) looks like a closed connection; a header cut
+    // at the end of the buffer is read with stale bytes; the leftover is moved with an overlapping memcpy. Here: an
+    // incomplete header waits for the next recv, a size smaller than the header or larger than MAX_RECVBUF drops
+    // the buffer (as an unknown header already did), and the leftover goes to the front with memmove.
+    // SECURITY FIX (2026-12-03).
+    while (m_nRecvBufLen > 0)
+    {
+        BYTE* p = m_RecvBuf + lOfs;
+        int Header;
+        if (p[0] == 0xC1 || p[0] == 0xC3)
+        {
+            Header = 2;
+        }
+        else if (p[0] == 0xC2 || p[0] == 0xC4)
+        {
+            Header = 3;
+        }
+        else
+        {
+            m_nRecvBufLen = 0;
+            return FALSE;
+        }
+
+        if (m_nRecvBufLen < Header)
+        {
+            break;
+        }
+
+        size = (Header == 2) ? (int)p[1] : (((int)p[1]) << 8) + p[2];
+        if (size <= Header || size > MAX_RECVBUF)
+        {
+            m_nRecvBufLen = 0;
+            return FALSE;
+        }
+        if (size > m_nRecvBufLen)
+        {
+            break;
+        }
+
+        PushReadMsg(p, size);
+        if (m_LogPrint)
+        {
+            LogHexPrintS(p, size);
+        }
+        lOfs += size;
+        m_nRecvBufLen -= size;
+    }
+
+    if (lOfs > 0 && m_nRecvBufLen > 0)
+    {
+        memmove(m_RecvBuf, m_RecvBuf + lOfs, m_nRecvBufLen);
+    }
+    return 0;
+#else
     while (1)
     {
         if (m_RecvBuf[lOfs] == 0xC1 || m_RecvBuf[lOfs] == 0xC3)
@@ -286,6 +343,7 @@ int CWsctlc::nRecv()
     }
 
     return 0;
+#endif
 }
 
 // @ 0x0043CFA0 - copies the packet to the first free position of the queue. Returns 0 if it fit,

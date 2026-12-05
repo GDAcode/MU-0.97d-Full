@@ -162,7 +162,7 @@ void gObjManaPotionFill(LPOBJECTSTRUCT lpObj)
 
 		if( bSend )
 		{
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 		}
 	}
 }
@@ -210,7 +210,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			tlife += ((((lpObj->MaxLife+lpObj->AddLife))*percent)/100);
 			if( tlife > (lpObj->MaxLife+lpObj->AddLife) ) tlife = (lpObj->MaxLife+lpObj->AddLife);
 			lpObj->Life = tlife;
-			GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+			GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 
 			// 0.96.40 (0x00474290): max mana counts the additional, and the packet carries AG. Adding
 			// AddMana to current mana is from the binary (0x00474469).
@@ -218,7 +218,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			tmana += (((lpObj->MaxMana+lpObj->AddMana)*3)/100);
 			if( tmana > (lpObj->MaxMana+lpObj->AddMana) ) tmana = (lpObj->MaxMana+lpObj->AddMana);
 			lpObj->Mana = tmana;
-			GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+			GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 		}
 
 	}
@@ -271,7 +271,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 				tlife += (((lpObj->MaxLife+lpObj->AddLife)*percent)/100);
 				if( tlife > (lpObj->MaxLife+lpObj->AddLife) ) tlife = (lpObj->MaxLife+lpObj->AddLife);
 				lpObj->Life = tlife;
-				GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+				GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 			}
 		}
 	}
@@ -296,7 +296,7 @@ void gObjRestPotionFill(LPOBJECTSTRUCT lpObj)
 			lpObj->Life = (lpObj->MaxLife+lpObj->AddLife);
 			lpObj->FillLife = 0;	// 한번 다 채웠으면 끝낸다.
 		}
-		GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+		GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 	}
 }
 
@@ -328,6 +328,25 @@ void gObjUseDrink(LPOBJECTSTRUCT lpObj, int level)
 
 // 0.96.40: after changing level or option, durability is rescaled to the new max and
 // the item is recalculated. The binary repeats this snippet in the three jewels.
+// SECURITY FIX N14 (2026-12-03): the jewels only work on equipment. Before, any item was accepted (Box of
+// Luck changed the event box it opens, Devil Square eye/key, potions, the jewels themselves...).
+// Bless/Soul: weapons (except arrows and bolts), shields, armor and wings 12/0..12/6.
+// Life: the same plus the rings and pendants that carry the regeneration option (13/8, 13/9, 13/12, 13/13).
+static BOOL gObjJewelTargetCheck(CItem * lpItem, BOOL bLife)
+{
+	int type = lpItem->m_Type;
+
+	if( type == MAKE_ITEMNUM(4,7) || type == MAKE_ITEMNUM(4,15) ) return FALSE;	// bolts, arrows
+	if( type >= ITEM_SWORD && type < ITEM_WING ) return TRUE;
+	if( type >= MAKE_ITEMNUM(12,0) && type <= MAKE_ITEMNUM(12,6) ) return TRUE;
+	if( bLife )
+	{
+		if( type == MAKE_ITEMNUM(13,8) || type == MAKE_ITEMNUM(13,9) ||
+			type == MAKE_ITEMNUM(13,12) || type == MAKE_ITEMNUM(13,13) ) return TRUE;
+	}
+	return FALSE;
+}
+
 static void gObjItemJewelConvert(CItem * lpItem)
 {
 	float levelitemdur = (float)ItemGetDurability(lpItem->m_Type, lpItem->m_Level, lpItem->IsExtItem());
@@ -347,6 +366,8 @@ BOOL gObjItemLevelUp(LPOBJECTSTRUCT lpObj, int source, int target)
 	// 아이템이 있는지 체크
 	if( lpObj->pInventory[source].IsItem() == FALSE ) return FALSE;
 	if( lpObj->pInventory[target].IsItem() == FALSE ) return FALSE;
+	if( source == target ) return FALSE;
+	if( gObjJewelTargetCheck(&lpObj->pInventory[target], FALSE) == FALSE ) return FALSE;	// SECURITY FIX N14
 
 	LogAddTD(lMsg.Get(556), lpObj->AccountID, lpObj->Name, lpObj->pInventory[target].GetName(), lpObj->pInventory[target].m_Number, lpObj->pInventory[target].m_Level);
 
@@ -373,6 +394,8 @@ BOOL gObjItemRandomLevelUp(LPOBJECTSTRUCT lpObj, int source, int target)
 	// 아이템이 있는지 체크
 	if( lpObj->pInventory[source].IsItem() == FALSE ) return FALSE;
 	if( lpObj->pInventory[target].IsItem() == FALSE ) return FALSE;
+	if( source == target ) return FALSE;
+	if( gObjJewelTargetCheck(&lpObj->pInventory[target], FALSE) == FALSE ) return FALSE;	// SECURITY FIX N14
 
 	// 0.96.40: Soul cannot be used on a +9 item; with luck it goes up in 78 of 100 and without luck in 68 of 100
 	// (0.78 had 75 and 40)
@@ -440,6 +463,8 @@ BOOL gObjItemRandomOption3Up(LPOBJECTSTRUCT lpObj, int source, int target)
 
 	if( lpObj->pInventory[source].IsItem() == FALSE ) return FALSE;
 	if( lpObj->pInventory[target].IsItem() == FALSE ) return FALSE;
+	if( source == target ) return FALSE;
+	if( gObjJewelTargetCheck(&lpObj->pInventory[target], TRUE) == FALSE ) return FALSE;	// SECURITY FIX N14
 
 	LogAddTD(lMsg.Get(576), lpObj->AccountID, lpObj->Name, lpObj->pInventory[target].GetName(), lpObj->pInventory[target].m_Number, lpObj->pInventory[target].m_Option3);
 
@@ -624,13 +649,13 @@ void gObjUsePlusStatFruit(int aIndex, int pos)
 		case 2 :
 			gObj[aIndex].Vitality	+= AddStat;
 			gObj[aIndex].MaxLife	+= (gObj[aIndex].VitalityToLife*AddStat);
-			GCReFillSend(gObj[aIndex].m_Index, (WORD)(gObj[aIndex].MaxLife+gObj[aIndex].AddLife), 0xFE, 0);
+			GCReFillSend(gObj[aIndex].m_Index, (int)(gObj[aIndex].MaxLife+gObj[aIndex].AddLife), 0xFE, 0);
 			break;
 		case 3 :
 			gObj[aIndex].Energy		+= AddStat;
 			gObj[aIndex].MaxMana	+= (gObj[aIndex].EnergyToMana*AddStat);
 			gObjSetBP(aIndex);
-			GCManaSend(gObj[aIndex].m_Index, (short)(gObj[aIndex].MaxMana+gObj[aIndex].AddMana), 0xFE, 0, (WORD)gObj[aIndex].MaxBP);
+			GCManaSend(gObj[aIndex].m_Index, (int)(gObj[aIndex].MaxMana+gObj[aIndex].AddMana), 0xFE, 0, (WORD)gObj[aIndex].MaxBP);
 			break;
 		}
 		gObjCalCharacter(aIndex);

@@ -11,3 +11,5 @@ ZoneUi.ini
 ZoneEditor.ini
 ZoneTool.ini
 MuServer/tools/backup/
+# Created by Start.bat, removed by Stop.bat
+MuServer/.subst_M

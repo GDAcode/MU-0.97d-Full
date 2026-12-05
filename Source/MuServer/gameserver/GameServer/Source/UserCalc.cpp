@@ -158,7 +158,7 @@ void gObjLevelUp(LPOBJECTSTRUCT lpObj, int addexp)
 	gObjGetStatPointState(lpObj->m_Index, AddPoint, MaxAddPoint);
 
 	GCLevelUpMsgSend(lpObj->m_Index, lpObj->Level, (BYTE)lpObj->LevelUpPoint,
-		(WORD)(lpObj->MaxLife+lpObj->AddLife), (WORD)(lpObj->MaxMana+lpObj->AddMana),
+		(int)(lpObj->MaxLife+lpObj->AddLife), (int)(lpObj->MaxMana+lpObj->AddMana),
 		(WORD)(lpObj->MaxBP+lpObj->AddBP), AddPoint, MaxAddPoint);
 
 	gObjCalcMaxLifePower(lpObj->m_Index);
@@ -171,6 +171,7 @@ int gObjLevelUpPointAdd(BYTE type, LPOBJECTSTRUCT lpObj)
 		return FALSE;
 	}
 	if( lpObj->LevelUpPoint < 1 ) return FALSE;
+	if( type > 3 ) return FALSE;	// SECURITY FIX N23 (2026-12-03): an unknown stat spent a point for nothing
 
 	switch( type )
 	{
@@ -573,7 +574,7 @@ void gObjCalCharacter(int aIndex)
 	else if( lpObj->m_Change == 41)	// 데스 카우로 변신했다면.. MAX HP + 20% 상승
 	{
 		lpObj->AddLife =  (int)(lpObj->MaxLife*20)/100;		// 20% 계산후 추가
-		GCReFillSend(lpObj->m_Index, (WORD)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
+		GCReFillSend(lpObj->m_Index, (int)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
 	}
 
 	// 0.96.40: the Angel gives 50 life
@@ -788,15 +789,15 @@ void gObjExtItemApply(LPOBJECTSTRUCT lpObj)
 	if( lpObj->Life > (lpObj->MaxLife+lpObj->AddLife) )
 	{
 		lpObj->Life = lpObj->MaxLife+lpObj->AddLife;
-		GCReFillSend(lpObj->m_Index, (WORD)lpObj->Life, 0xFF, 0);
+		GCReFillSend(lpObj->m_Index, (int)lpObj->Life, 0xFF, 0);
 	}
-	GCReFillSend(lpObj->m_Index, (WORD)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
-	GCManaSend(lpObj->m_Index, (short)(lpObj->MaxMana+lpObj->AddMana), 0xFE, 0, (WORD)(lpObj->MaxBP+lpObj->AddBP));
+	GCReFillSend(lpObj->m_Index, (int)(lpObj->MaxLife+lpObj->AddLife), 0xFE, 0);
+	GCManaSend(lpObj->m_Index, (int)(lpObj->MaxMana+lpObj->AddMana), 0xFE, 0, (WORD)(lpObj->MaxBP+lpObj->AddBP));
 
 	if( lpObj->Mana > (lpObj->MaxMana+lpObj->AddMana) )
 	{
 		lpObj->Mana = lpObj->MaxMana+lpObj->AddMana;
-		GCManaSend(lpObj->m_Index, (short)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
+		GCManaSend(lpObj->m_Index, (int)lpObj->Mana, 0xFF, 0, (WORD)lpObj->BP);
 	}
 }
 

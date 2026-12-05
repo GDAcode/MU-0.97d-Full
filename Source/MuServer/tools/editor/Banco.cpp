@@ -157,6 +157,23 @@ void Banco::GuardaErro(SQLSMALLINT tipo, SQLHANDLE h)
 		m_erro = L"ODBC";
 }
 
+bool Banco::HostLocal(const std::wstring& host)
+{
+	std::wstring h = host;
+	while (!h.empty() && iswspace(h.front())) h.erase(0, 1);
+	if (h.size() >= 4 && _wcsnicmp(h.c_str(), L"tcp:", 4) == 0) h.erase(0, 4);
+	else if (h.size() >= 3 && _wcsnicmp(h.c_str(), L"np:", 3) == 0) h.erase(0, 3);
+	else if (h.size() >= 4 && _wcsnicmp(h.c_str(), L"lpc:", 4) == 0) return true;	// shared memory: always local
+	const size_t fim = h.find_first_of(L"\\,");
+	if (fim != std::wstring::npos) h.erase(fim);
+	while (!h.empty() && iswspace(h.back())) h.pop_back();
+	static const wchar_t* kLocais[] = { L"127.0.0.1", L"localhost", L"(local)", L".", L"::1", L"[::1]" };
+	for (const wchar_t* l : kLocais)
+		if (_wcsicmp(h.c_str(), l) == 0)
+			return true;
+	return false;
+}
+
 bool Banco::Conecta(const Conexao& c, std::wstring& erro)
 {
 	Desconecta();
@@ -168,15 +185,29 @@ bool Banco::Conecta(const Conexao& c, std::wstring& erro)
 	}
 	SQLSetEnvAttr(m_env, SQL_ATTR_ODBC_VERSION, reinterpret_cast<SQLPOINTER>(SQL_OV_ODBC3), 0);
 
-	static const struct { const wchar_t* nome; const wchar_t* extra; } kDrivers[] = {
+	// SECURITY FIX (2026-12-03) N36: local host: as before (Driver 18 with Encrypt=optional, then the older
+	// drivers without encryption). Another host: the password and the accounts would cross the network in clear
+	// text, so only the drivers that encrypt are tried, with Encrypt=yes and the certificate validated
+	// (TrustServerCertificate=no). The old "SQL Server" driver is not used for a remote host.
+	struct Drv { const wchar_t* nome; const wchar_t* extra; };
+	static const Drv kDrivers[] = {
 		{ L"ODBC Driver 18 for SQL Server", L"TrustServerCertificate=yes;Encrypt=optional;" },
 		{ L"ODBC Driver 17 for SQL Server", L"" },
 		{ L"SQL Server Native Client 11.0", L"" },
 		{ L"SQL Server", L"" },
 	};
+	static const Drv kDriversRemotos[] = {
+		{ L"ODBC Driver 18 for SQL Server", L"Encrypt=yes;TrustServerCertificate=no;" },
+		{ L"ODBC Driver 17 for SQL Server", L"Encrypt=yes;TrustServerCertificate=no;" },
+		{ L"SQL Server Native Client 11.0", L"Encrypt=yes;TrustServerCertificate=no;" },
+	};
+	const bool local = HostLocal(c.host);
+	const Drv* lista = local ? kDrivers : kDriversRemotos;
+	const size_t nDrivers = local ? ARRAYSIZE(kDrivers) : ARRAYSIZE(kDriversRemotos);
 	erro.clear();
-	for (const auto& d : kDrivers)
+	for (size_t iDrv = 0; iDrv < nDrivers; ++iDrv)
 	{
+		const Drv& d = lista[iDrv];
 		SQLHDBC dbc = SQL_NULL_HDBC;
 		if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_DBC, m_env, &dbc)))
 			break;
@@ -207,6 +238,8 @@ bool Banco::Conecta(const Conexao& c, std::wstring& erro)
 		if (m_sqlstate != L"IM002")
 			break;
 	}
+	if (!local && m_sqlstate == L"IM002")	// SECURITY FIX (2026-12-03) N36
+		erro = L"remote host: an encrypted connection needs ODBC Driver 18/17 for SQL Server or Native Client 11 (" + erro + L")";
 	SQLFreeHandle(SQL_HANDLE_ENV, m_env);
 	m_env = SQL_NULL_HENV;
 	return false;

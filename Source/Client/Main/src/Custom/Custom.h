@@ -168,3 +168,31 @@
 //     action fast enough to fit in that interval (never slower than the original speed), so the watcher
 //     sees the attacker's rhythm and not its own. A single attack (no packet in the last 1.5 s) is untouched.
 #define CUSTOM_FIX_REMOTE_ATTACK_RESTART
+
+// Packets from the server trusted blindly (audit C1..C13, 2026-12-03). SECURITY FIX (2026-12-03).
+//   - the original handlers take counts, slots and indexes from the packet and never compare them with the
+//     packet size nor with the size of the target array: a fake server, or anyone who intercepts the
+//     connection (the protocol has no real encryption), writes over global memory and the stack - server
+//     list (F4 02), party (0x42), guild (0x52), Devil Square rank (0x93), item slots (0x22, 0x24, 0x31,
+//     0x32, 0x39, F3 10, F3 14...), quest (A0..A2), notices (0x0D), F1 03 / F1 04, F3 11 / 0x29, F3 40,
+//     summon name (0x1F); the viewport loops read past the packet; the recv framing (wsctlc.cpp) hangs on
+//     size 0.
+//   - the fix: ProtocolRecvDispatch keeps the packet size in g_iRecvPacketSize and copies the packet into a
+//     zeroed buffer before dispatching (reads past the end see zeros, never stale data); each handler caps
+//     its count by the size and by the array, and drops slots / indexes outside the array. A legitimate
+//     server never sends those values, so nothing changes in normal play.
+#define CUSTOM_FIX_RECV_BOUNDS
+
+// Settings.ini without a range for Width / Height (audit C14). SECURITY FIX (2026-12-03).
+//   - huge values make the screenshot buffer (ZzzOpenglUtil.cpp) overflow its size computation.
+//   - the fix clamps the resolution read from Settings.ini to 320x240 .. 7680x4320.
+#define CUSTOM_FIX_SETTINGS_RANGE
+
+// Item models larger than their inventory cells (2026-12-03, reported in game: Gladius).
+//   - RenderItem3D draws every weapon with one fixed scale (0.0025) made for the original 0.97d models; the
+//     distribution's models (custom swords, maces...) are bigger and are drawn over the neighbor cells, even
+//     though the item takes only its Width x Height cells (same size in Item.bmd and on the server).
+//   - the fix: RenderItemInBox passes its box to RenderItem3D, which projects the model's vertices on the
+//     screen; if the drawing leaves the box by more than a margin, the scale is reduced and the drawing is
+//     centered in the box. Models that already fit (all the original ones) are drawn exactly as before.
+#define CUSTOM_FIX_ITEM_BOX_FIT

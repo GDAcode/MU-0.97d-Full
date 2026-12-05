@@ -407,6 +407,10 @@ int gObjInventoryTrans(int aIndex)
 	if( gObj[aIndex].pTransaction == 1 )
 	{
 		LogAddTD("[%s][%s] error-L3 : pTransaction(%d) status error %s %d", gObj[aIndex].AccountID, gObj[aIndex].Name, gObj[aIndex].pTransaction, __FILE__, __LINE__);
+		// SECURITY FIX (2026-12-03): a transaction is still open (its window was closed without 0x87/0x3D).
+		// Copying Inventory1 again would bring back what already left Inventory2 (into the chaos box or
+		// onto the floor) and duplicate it (audit N3). What the player has now (Inventory2) is kept.
+		gObjInventoryCommit(aIndex);
 	}
 	
 	for( n=0; n<MAX_MAGIC; n++)
@@ -1670,6 +1674,32 @@ BOOL gObjWarehouseSearchSerialNumber(LPOBJECTSTRUCT lpObj, DWORD sirial)
 }
 
 
+// SECURITY FIX N16 (2026-12-03): same serial in the inventory and in the (loaded) vault = duplicated item.
+static BOOL gObjInventoryWarehouseCrossSerialCheck(LPOBJECTSTRUCT lpObj, DWORD serial)
+{
+	if( gItemSerialCheck == FALSE ) return TRUE;
+	if( serial == 0 ) return TRUE;
+	if( lpObj->LoadWareHouseInfo == FALSE ) return TRUE;
+
+	int inv=-1, ware=-1;
+	for( int n=0; n<MAX_INVENTORY; n++ )
+	{
+		if( lpObj->pInventory[n].IsItem() && lpObj->pInventory[n].GetNumber() == serial ) { inv = n; break; }
+	}
+	if( inv < 0 ) return TRUE;
+	for( int n=0; n<MAX_WAREHOUSEITEMS; n++ )
+	{
+		if( lpObj->pWarehouse[n].IsItem() && lpObj->pWarehouse[n].GetNumber() == serial ) { ware = n; break; }
+	}
+	if( ware < 0 ) return TRUE;
+
+	LogAddTD("[CopyItem] [%s][%s] same serial %u in inventory (%d) and vault (%d): %s",
+		lpObj->AccountID, lpObj->Name, serial, inv, ware, lpObj->pInventory[inv].GetName());
+	GCServerMsgStringSend(lMsg.Get(1102), lpObj->m_Index, 1);
+	gObjUserKill(lpObj->m_Index);
+	return FALSE;
+}
+
 BYTE gObjInventoryMoveItem(int aIndex, BYTE source, BYTE target, int & durSsend, int & durTsend, BYTE sFlag, BYTE tFlag, LPBYTE siteminfo )
 {
 	LPOBJECTSTRUCT	lpObj;
@@ -1773,6 +1803,13 @@ BYTE gObjInventoryMoveItem(int aIndex, BYTE source, BYTE target, int & durSsend,
 	default :
 		return 0xFF;
 	}
+
+	// SECURITY FIX N24 (2026-12-03): a quest item only moves inside the inventory. CGInventoryItemMove
+	// checked the item info sent by the client, not the real item.
+	if( !(sFlag == 0 && tFlag == 0) && sitem->m_QuestItem )
+	{
+		return 0xFF;
+	}
 	
 	// 0.96.40 (0x0046C7BB): the type comes with 9 bits (ItemByteConvertRead, 0x004822F0), and the option with the
 	// +16 bit; with the type in 1 byte, every item with index above 255 was refused.
@@ -1865,6 +1902,12 @@ BYTE gObjInventoryMoveItem(int aIndex, BYTE source, BYTE target, int & durSsend,
 	{
 		return 0xFF;
 	}	
+	// SECURITY FIX N16 (2026-12-03): the two checks above never compared the inventory with the vault, so a
+	// copy kept in the other one was not seen. Before the move the item exists exactly once.
+	if( gObjInventoryWarehouseCrossSerialCheck(lpObj, s_num) == FALSE )
+	{
+		return 0xFF;
+	}
 
 	// 대상 위치에 아이템이 있다면.. 
 	if( titem->IsItem() == TRUE  ) 
@@ -1941,14 +1984,14 @@ BYTE gObjInventoryMoveItem(int aIndex, BYTE source, BYTE target, int & durSsend,
 			{
 				if( target == EQUIPMENT_RING_RIGHT )
 				{
-					if( lpObj->pInventory[source].m_Type == MAKE_ITEMNUM(13,10) )
+					if( sitem->m_Type == MAKE_ITEMNUM(13,10) )	// SECURITY FIX N25 (2026-12-03): the real source (vault/box index read pInventory out of bounds)
 					{
 						return 0xFF;
 					}
 				}
 				else if( target == EQUIPMENT_RING_LEFT )
 				{
-					if( lpObj->pInventory[source].m_Type == MAKE_ITEMNUM(13,10) )
+					if( sitem->m_Type == MAKE_ITEMNUM(13,10) )	// SECURITY FIX N25 (2026-12-03)
 					{
 						return 0xFF;
 					}

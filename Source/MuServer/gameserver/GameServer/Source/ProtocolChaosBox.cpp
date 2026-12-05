@@ -199,6 +199,12 @@ void CGChaosBoxItemMixButtonClick(int aIndex)
 	}
 	LPOBJECTSTRUCT lpObj = &gObj[aIndex];
 
+	// SECURITY FIX (2026-12-03): mixing only with the chaos box open (audit N3)
+	if( lpObj->m_IfState.use == 0 || lpObj->m_IfState.type != I_CHAOSBOX )
+	{
+		return;
+	}
+
 	// 0.96.40 (0x00423890): um mix por vez
 	if( lpObj->ChaosLock == TRUE )
 	{
@@ -274,8 +280,12 @@ void CGChaosBoxItemMixButtonClick(int aIndex)
 	int iRET_VAL = g_BloodCastle.CheckChoasMixItem(aIndex);
 	if( CHECK_BLOODCASTLE(iRET_VAL+(MAP_INDEX_BLOODCASTLE1-1)) )
 	{
-		g_BloodCastle.BloodCastleChaosMix(aIndex, iRET_VAL);
-		lpObj->ChaosLock = FALSE;
+		// SECURITY FIX (2026-12-03): when the cloak was requested from the DataServer the lock stays until it
+		// arrives (ItemSerialCreateRecv), so the ingredients cannot be taken out meanwhile (audit N4)
+		if( g_BloodCastle.BloodCastleChaosMix(aIndex, iRET_VAL) == false )
+		{
+			lpObj->ChaosLock = FALSE;
+		}
 		return;
 	}
 	switch( iRET_VAL )

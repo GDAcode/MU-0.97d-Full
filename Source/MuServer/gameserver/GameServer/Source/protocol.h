@@ -327,6 +327,12 @@ typedef struct
 	BYTE		CtlCode;
 	short		AddPoint;		// 0.96.40: fruit points used and the maximum
 	short		MaxAddPoint;
+	// FIX HP 32 bits (2026-12-03): HP above 65535 (high Vitality) overflowed the WORDs above; the client
+	// reads these two fields (+0x34 / +0x38) as the real value.
+	int			Life32;
+	int			MaxLife32;
+	int			Mana32;			// FIX MP 32 bits (2026-12-03): +0x3C / +0x40, real Mana / MaxMana
+	int			MaxMana32;
 } PMSG_CHARMAPJOINRESULT, *LPPMSG_CHARMAPJOINRESULT;
 
 //----------------------------------------------------------------------------
@@ -347,6 +353,8 @@ typedef struct
 	WORD		BP;			// 0.96.40 (0x00473248): the packet is 0x18 bytes
 	int			Exp;
 	int			Money;
+	int			Life32;		// FIX HP 32 bits (2026-12-03): +0x18, real Life
+	int			Mana32;		// FIX MP 32 bits (2026-12-03): +0x1C, real Mana
 } PMSG_CHARREGEN, *LPPMSG_CHARREGEN;
 
 
@@ -365,8 +373,11 @@ typedef struct
 	WORD		MaxBP;			// 0.96.40 (0x00417AB0): 18 bytes, with AG and fruit points
 	short		AddPoint;
 	short		MaxAddPoint;
+	WORD		Pad12;
+	int			MaxLife32;		// FIX HP 32 bits (2026-12-03): +0x14, real MaxLife
+	int			MaxMana32;		// FIX MP 32 bits (2026-12-03): +0x18, real MaxMana
 } PMSG_LEVELUP, *LPPMSG_LEVELUP;
-static_assert(sizeof(PMSG_LEVELUP) == 0x12, "PMSG_LEVELUP");
+static_assert(sizeof(PMSG_LEVELUP) == 0x1C, "PMSG_LEVELUP");
 
 
 //----------------------------------------------------------------------------
@@ -391,8 +402,10 @@ typedef struct
 	BYTE	ResultType;	// 4Bit:Result,  4Bit:Type
 	WORD		MaxLifeAndMana;	// type에 체력이나 에너지가 증가되었다면 변동 값을 알려준다.
 	WORD		MaxBP;			// 0.96.40 (CGLevelUpPointAdd): 10 bytes, with max AG
+	WORD		Pad0A;
+	int			MaxLifeAndMana32;	// FIX HP 32 bits (2026-12-03): +0x0C, real value
 } PMSG_LVPOINTADDRESULT, *LPPMSG_LVPOINTADDRESULT;
-static_assert(sizeof(PMSG_LVPOINTADDRESULT) == 0x0A, "PMSG_LVPOINTADDRESULT");
+static_assert(sizeof(PMSG_LVPOINTADDRESULT) == 0x10, "PMSG_LVPOINTADDRESULT");
 
 //----------------------------------------------------------------------------
 // [0xF3][0x07] Damage 감소 
@@ -1024,6 +1037,7 @@ typedef struct
 	BYTE		LifeH;
 	BYTE		LifeL;
 	BYTE		Flag;
+	int			Life32;		// FIX HP 32 bits (2026-12-03): +0x08, real value (the WORD above wrapped above 65535)
 } PMSG_REFILL, *LPPMSG_REFILL;
 
 //----------------------------------------------------------------------------
@@ -1713,13 +1727,13 @@ extern void CGPositionSetRecv(LPPMSG_POSISTION_SET lpMove, int aIndex);
 extern void CGActionRecv(LPPMSG_ACTION lpMsg, int aIndex);
 extern void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt=0, int serial=-1);
 extern void SCPJoinResultSend( int aIndex, BYTE result );
-extern void GCReFillSend(int aIndex, WORD Life, BYTE Ipos, BYTE flag);
+extern void GCReFillSend(int aIndex, int Life, BYTE Ipos, BYTE flag);
 extern void CGWeatherSend(int aIndex, BYTE weather);
 extern void CGAttack(LPPMSG_ATTACK lpMsg, int aIndex);
 extern void CGMagicAttack(LPPMSG_MAGICATTACK lpMsg, int aIndex);
-extern void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, WORD MaxLife, WORD MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint);
-extern void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag);
-extern void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag, WORD BP);	// 0.96.40 (0x00429050): 8 bytes, with BP
+extern void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, int MaxLife, int MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint);
+extern void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag);
+extern void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag, WORD BP);	// FIX MP 32 bits (2026-12-03): 12 bytes, Mana32 at +8	// 0.96.40 (0x00429050): 8 bytes, with BP
 extern void GCDiePlayerSend(LPOBJECTSTRUCT lpObj, int TargetIndex);
 extern void GCDamageSend(int aIndex, int TargetIndex, int AttackDamage, int MSBFlag);
 extern void GCDamageSend(int aIndex, int TargetIndex, int AttackDamage, int MSBFlag, int MSBDamage);	// 0.96.40 (0x00425880)

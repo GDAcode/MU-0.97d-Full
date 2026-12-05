@@ -255,7 +255,34 @@ void CGGuildRequestResultRecv(LPPMSG_GUILDQRESULT lpMsg, int aIndex)	// 0x004206
 	if( PacketCheckTime(&gObj[aIndex]) == FALSE ) return;
 
 	number = MAKEWORD(lpMsg->NumberL, lpMsg->NumberH);
-	if( number < 0 || number > MAX_OBJECT-1 ) return; 
+	if( number < 0 || number > MAX_OBJECT-1 ) return;
+
+	// SECURITY FIX N7 (2026-12-03): the answer must match a real pending request. aIndex is the guild
+	// master who received 0x50 from 'number' (CGGuildRequestRecv put both in I_GUILD, each pointing at the
+	// other). Before, any guild member could send 0x51 with the index of any online player and put him in
+	// the guild without asking him, skipping the member limit too.
+	if( !(gObj[aIndex].m_IfState.use && gObj[aIndex].m_IfState.type == I_GUILD && gObj[aIndex].TargetNumber == number) )
+	{
+		return;
+	}
+	if( !(gObj[number].m_IfState.use && gObj[number].m_IfState.type == I_GUILD && gObj[number].TargetNumber == aIndex) )
+	{
+		return;
+	}
+	if( lpMsg->Result != 0x00 )
+	{
+		if( gObj[aIndex].GuildNumber <= 0 || gObj[aIndex].lpGuild == NULL ||
+			strcmp(gObj[aIndex].lpGuild->Names[0], gObj[aIndex].Name) != 0 ||	// only the master accepts
+			gObj[number].GuildNumber > 0 ||
+			gObj[aIndex].lpGuild->WarState ||
+			gObj[aIndex].lpGuild->TotalCount >= (gObj[aIndex].Level/10) )
+		{
+			GCResultSend(number, 0x51, 0x00);
+			gObj[aIndex].m_IfState.use = 0;
+			gObj[number].m_IfState.use = 0;
+			return;
+		}
+	}
 
 	// OK를 눌렀다면..
 	// 사용자가 있는지 검사.
@@ -776,6 +803,11 @@ void GCManagerGuildWarSet(char *GuildName1, char *GuildName2, int type)	// 0x004
 	}
 }
 
+// SECURITY FIX N6 (2026-12-03): which guild challenged the master in each slot (set when 0x61 is sent
+// to him). Only that master may answer 0x61; before, the declaring master (or any member of either
+// guild) could answer for the other side and start the war (and the BattleSoccer teleport) by himself.
+static LPGUILD_INFO s_PendingWarFrom[MAX_OBJECT];
+
 // SC [0x60] 전쟁을 요청한 결과 
 void GCGuildWarRequestResult(char *GuildName, int aIndex, int type)	// 0x00421910
 {
@@ -889,6 +921,7 @@ void GCGuildWarRequestResult(char *GuildName, int aIndex, int type)	// 0x0042191
 			pMsg.Result = 0x01;
 			DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 			GCGuildWarRequestSend(lpMyGuild->Name, warmaster, type);
+			s_PendingWarFrom[warmaster] = lpMyGuild;	// SECURITY FIX N6 (2026-12-03)
 			lpMyGuild->WarDeclareState  = 1;
 			lpNode->WarDeclareState     = 1;
 			lpMyGuild->WarType			= type;
@@ -959,6 +992,17 @@ void GCGuildWarRequestSendRecv(LPPMSG_GUILDWARSEND_RESULT lpMsg, int aIndex)	// 
 		DataSend(aIndex, (LPBYTE)&pResult, pResult.h.size);
 		return;
 	}
+
+	// SECURITY FIX N6 (2026-12-03): only the master of the challenged guild answers, and only the
+	// challenge he really received.
+	if( aIndex < 0 || aIndex > MAX_OBJECT-1 ) return;
+	if( strcmp(lpMyNode->Names[0], gObj[aIndex].Name) != 0 ||
+		lpMyNode->lpTargetGuildNode == NULL ||
+		s_PendingWarFrom[aIndex] != lpMyNode->lpTargetGuildNode )
+	{
+		return;
+	}
+	s_PendingWarFrom[aIndex] = NULL;
 
 	pMsg.Type = lpMyNode->WarType;
 	if( lpMsg->Result == 0x00 )

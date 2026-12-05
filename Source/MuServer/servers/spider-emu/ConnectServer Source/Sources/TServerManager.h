@@ -13,6 +13,9 @@ public:
 	CTimerManager	m_Timer;
 	// ----
 	ULONG			m_nIdleTime;
+	// SECURITY FIX (2026-12-03) (audit N5): set when the connection sends its first packet. A connection that sends
+	// nothing within CS_FIRST_PACKET_TIMEOUT seconds is closed (the client asks for the list right after the hello).
+	volatile bool	m_bGotPacket[MAX_OBJECT];
 	// ----
 	CServerManager(void);
 	~CServerManager(void);

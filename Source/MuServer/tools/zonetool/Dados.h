@@ -115,6 +115,9 @@ public:
 	std::function<int(int modelo)> chaveLivre;	// key to duplicate (-1: cannot)
 	std::function<std::wstring(int chave)> extra;	// text of the derived column (name of the shop item), optional
 	std::wstring extraEn, extraPt, extraEs, extraVi;
+	// SECURITY FIX (2026-12-03) N18/N34: checks of the whole table that Valida runs after the field limits
+	// (gates: the target gate exists; shops: the item exists in item(Kor).txt). Optional.
+	std::function<void(const Doc& d, std::vector<std::wstring>& erros)> validaExtra;
 	bool texto = false;						// texts screen (large editor in the panel)
 	int campoTexto = -1;
 

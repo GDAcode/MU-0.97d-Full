@@ -24,7 +24,7 @@ MuServer/Database/ SQL Server scripts
 Needs SQL Server (any edition, Express works) running locally.
 
 1. Open `MuServer/Database/create_database.sql` and replace `CHANGE_ME` with a password of your choice.
-2. Put the same password in `MuServer/EMU/config.xml` (`<Pass>CHANGE_ME</Pass>`).
+2. Put the same password in `<Pass>` of `MuServer/EMU/config.xml`.
 3. Run the scripts as a sysadmin, from the repository root:
 
 ```
@@ -35,6 +35,19 @@ sqlcmd -S 127.0.0.1 -E -C -i MuServer\Database\create_account.sql
 ```
 
 `create_account.sql` creates the account `test` / `test`. Edit it for other accounts.
+
+`create_database.sql` gives the `gs09640` login only `db_datareader`, `db_datawriter` and `EXECUTE` on
+the procedures (the EMU and the ZoneEditor need nothing more). Databases created before 2026-12-03 gave it
+`db_owner`; to reduce it, as a sysadmin: `ALTER ROLE db_owner DROP MEMBER gs09640`, then the three
+lines of the script (`ALTER ROLE ... ADD MEMBER` and `GRANT EXECUTE`).
+
+> **Security, before exposing the server to the internet or a LAN**
+> - **Delete the `test` account or change its password** (ZoneEditor > Accounts, or
+>   `UPDATE MEMB_INFO SET memb__pwd = '...' WHERE memb___id = 'test'`). Everyone knows `test` / `test`.
+> - `MuServer/EMU/config.xml` **holds the real database password** of this install (`<Pass>`): do not
+>   distribute it, do not commit it, do not send it with the server. Share a copy with `<Pass>CHANGE_ME</Pass>`.
+> - Do not distribute the `_backup*` folders of the repository root either: they are local copies and may
+>   hold the same password, logs and data.
 `events.sql` adds the Korean event procedures (`SP_REG_*`) and their tables; it can also be run
 later on an existing database.
 
@@ -42,8 +55,11 @@ later on an existing database.
 
 Run `MuServer/Start.bat`. It maps `MuServer/Data` to drive `M:` (the GameServer reads its data from
 `M:\`), starts DataServer, JoinServer and ConnectServer, and then the GameServer. The GameServer
-shows a "Using test server!" box at startup: click OK. `MuServer/Stop.bat` closes everything and
-removes `M:`.
+shows a "Using test server!" box at startup: click OK. `MuServer/Stop.bat` closes the GameServer
+first and waits until it has saved the online characters (up to 60 s; then it asks before forcing it),
+waits 5 s for the DataServer, then closes the EMU. It only touches the servers that run from this
+`MuServer` folder and removes `M:` only if it points to `MuServer/Data` (`Start.bat` writes the marker
+`MuServer/.subst_M`).
 
 The four windows open in a 2x2 grid. Each one has a language button (EN, PT, ES, VI) at the top
 right; the choice is saved in a `ZoneUi.ini` next to the exe (`Tile=0` there turns the grid off).
@@ -59,10 +75,12 @@ Use the 0.97d client in `Client/` (it connects to `127.0.0.1:44405` by itself). 
 - the item table (`item(Kor).txt`) matches the client's `Item.bmd`, so the attack-speed check does
   not disconnect players;
 - wings in the character set use the format this `main.exe` reads;
-- the speed-hack punishment is off (`IsIgnorePacketHackDetect = 0` and `IsKickDetecHackCountLimit = 0`
-  in `MuServer/Data/commonserver.cfg`). The GameServer requires at least 200 ms between skills
-  (`MinimumAttackSpeedTime`), and a character with very high agility casts faster than that: with the
-  two keys at `1` its skills are discarded and it is disconnected. Detections are still written to the log.
+- the speed-hack kick is on (`IsKickDetecHackCountLimit = 1`, since 2026-12-03, audit N16) and
+  `IsIgnorePacketHackDetect = 0` in `MuServer/Data/commonserver.cfg`. The shortest interval the GameServer
+  accepts between attacks or skills is `MinimumAttackSpeedTime = 60` ms (it was 200): a character with full
+  agility (32767) attacks every 2 client frames, about 80 ms (70 to 84 ms measured on the server), so it
+  is not disconnected; only a client faster than that is. With less agility the limit is still
+  `AttackSpeedTimeLimit - speed x DecTimePerAttackSpeed`. To only log, set `IsKickDetecHackCountLimit = 0`.
 
 ## 4. Tools (`MuServer/tools/`)
 
@@ -89,6 +107,9 @@ All three share the same rules:
 
 It connects with the `<DataBase>` settings of `EMU/config.xml`. If that fails, a dialog asks for the
 server, database, user and password (the password stays in memory only).
+A server other than this PC (not `127.0.0.1`, `localhost`, `(local)` or `.`) is only reached encrypted
+(`Encrypt=yes` with the certificate validated, ODBC Driver 17/18 or Native Client 11); without that the
+connection fails and the log says why. For a remote database, prefer an SSH/VPN tunnel to `127.0.0.1`.
 
 | Screen | What you can do |
 |---|---|
@@ -204,10 +225,9 @@ cmake --preset vs2022-win32
 cmake --build --preset release
 ```
 
-With Visual Studio 2026 use `--preset vs2026-win32` and `--preset release-vs2026` (output in
-`build/vs2026-win32/Release/`).
+With Visual Studio 2026 use `--preset vs2026-win32` and `--preset release-vs2026`.
 
-Output: `Source/MuServer/build/vs2022-win32/Release/GameServer.exe` (copy `mumsg.dll` next to it, or use the
+Output: `Source/MuServer/build/vs2022-win32/Release/GameServer.exe` (`build/vs2026-win32/...` with VS 2026) (copy `mumsg.dll` next to it, or use the
 one in `MuServer/GameServer`).
 
 ZoneEditor, ZoneTool and CheckSumGen are separate projects, also from `Source/MuServer/`:
@@ -228,10 +248,9 @@ Windows SDK 10; `servers/spider-emu/Directory.Build.props` gives them the includ
 msbuild servers\spider-emu\EMU\EMU_tres.slnf -m -p:Configuration=Release -p:Platform=Win32
 ```
 
-Output: `Source/MuServer/servers/spider-emu/EMU/Release/` (ConnectServer.exe, DataServer.exe, JoinServer.exe). They
-need `iconv.dll`, `libxml2.dll`, `zlib1.dll` and `config.xml` next to them (see `MuServer/EMU`). To keep the
-output out of the sources, add `-p:ForceImportBeforeCppTargets=%CD%\servers\emu-build\emu-vs2022.props`:
-it then goes to `Source/MuServer/build/emu/EMU/Release/`.
-
+Output: `Source/MuServer/servers/spider-emu/EMU/Release/` (ConnectServer.exe, DataServer.exe, JoinServer.exe).
+To keep the output out of the sources, add
+`-p:ForceImportBeforeCppTargets=%CD%\servers\emu-build\emu-vs2022.props`: it goes to `Source/MuServer/build/emu/EMU/Release/`.
 The old ExDB, EventServer and RankingServer projects (now inside the DataServer) and the VS 2008
-GameServer project are kept in `Source/MuServer/_obsoleto/`, out of the build.
+GameServer project are in `Source/MuServer/_obsoleto/`. They
+need `iconv.dll`, `libxml2.dll`, `zlib1.dll` and `config.xml` next to them (see `MuServer/EMU`).

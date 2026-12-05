@@ -109,6 +109,15 @@ void SaveScreen(void)
 {
     GrabFirst = true;
 
+#ifdef CUSTOM_FIX_SETTINGS_RANGE
+    // CUSTOM (CUSTOM_FIX_SETTINGS_RANGE): the size WindowWidth * WindowHeight * 3 is only computed for a sane
+    // resolution (it overflows int with huge values and new allocates less than glReadPixels writes). Audit C14.
+    // SECURITY FIX (2026-12-03).
+    if (WindowWidth <= 0 || WindowHeight <= 0 || WindowWidth > 7680 || WindowHeight > 4320)
+    {
+        return;
+    }
+#endif
     unsigned char* Buffer = new unsigned char[WindowWidth * WindowHeight * 3];
     glReadPixels(0, 0, WindowWidth, WindowHeight, GL_RGB, GL_UNSIGNED_BYTE, Buffer);
     WriteJpeg(GrabFileName, WindowWidth, WindowHeight, Buffer, 100);

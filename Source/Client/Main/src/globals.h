@@ -5,6 +5,40 @@
 extern CHARACTER_ATTRIBUTE* CharacterAttribute;     // 0x081F135C (pointer)
 extern CHARACTER_MACHINE*   CharacterMachine;       // 0x081F1364 (pointer)
 
+// FIX HP 32 bits (2026-12-03): the hero's real Life / LifeMax. CharacterAttribute->Life / LifeMax are WORDs
+// (fixed layout of the binary) and wrapped above 65535 with high Vitality (HP "resetting" and a wrong maximum).
+// These are the values used for logic and display; the WORDs stay updated (capped at 65535) for compatibility.
+extern DWORD HeroLife;
+extern DWORD HeroLifeMax;
+inline void SetHeroLife(DWORD Value)
+{
+    HeroLife = Value;
+    CharacterAttribute->Life = (WORD)(Value > 0xFFFF ? 0xFFFF : Value);
+}
+inline void SetHeroLifeMax(DWORD Value)
+{
+    HeroLifeMax = Value;
+    CharacterAttribute->LifeMax = (WORD)(Value > 0xFFFF ? 0xFFFF : Value);
+}
+// FIX MP 32 bits (2026-12-03): the same for the hero's Mana / ManaMax.
+extern DWORD HeroMana;
+extern DWORD HeroManaMax;
+inline void SetHeroMana(DWORD Value)
+{
+    HeroMana = Value;
+    CharacterAttribute->Mana = (WORD)(Value > 0xFFFF ? 0xFFFF : Value);
+}
+inline void SetHeroManaMax(DWORD Value)
+{
+    HeroManaMax = Value;
+    CharacterAttribute->ManaMax = (WORD)(Value > 0xFFFF ? 0xFFFF : Value);
+}
+// Subtracts damage from the hero's life (zero if the damage is >= the life).
+inline void DamageHeroLife(DWORD Damage)
+{
+    SetHeroLife(Damage < HeroLife ? HeroLife - Damage : 0);
+}
+
 extern DIALOG_SCRIPT g_DialogScript[MAX_DIALOG];                                    // 0x081F4970
 extern char GlobalText[MAX_GLOBAL_TEXT][MAX_GLOBAL_TEXT_STRING];                    // 0x0822908C
 

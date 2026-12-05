@@ -2272,7 +2272,7 @@ void RenderSkillInfo(int x, int y, int SkillIndex)
     {
         if (CharacterAttribute->Skill[SkillIndex] == 0x10)
         {
-            v1 = (int)((double)(WORD)CharacterAttribute->ManaMax * 0.02f);
+            v1 = (int)((double)HeroManaMax * 0.02f);
             v2 = (int)((double)(WORD)CharacterAttribute->Energy * 0.025f + 60.0f);
             v3 = (int)((double)(WORD)CharacterAttribute->Dexterity * 0.0125f
                        + (double)(WORD)CharacterAttribute->Energy * 0.005f + 10.0f);
@@ -3240,6 +3240,38 @@ void ClearInventory(void)
     }
 }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+// CUSTOM (CUSTOM_FIX_RECV_BOUNDS): number of cells of each item grid (globals.cpp), for the slot tests of
+// InsertItemIntoInterface / WarehouseInsertItem / DeleteItemSlot (audit C2). Unknown grid: -1 (not tested).
+// SECURITY FIX (2026-12-03).
+static int ItemGridCells(ITEM* Inventory)
+{
+    if (Inventory == InventoryItems)
+        return 64;
+    if (Inventory == DAT_083A4E98)
+        return 120;
+    if (Inventory == DAT_083A4600 || Inventory == DAT_083A6EF0 || Inventory == DAT_083A8B70 || Inventory == DAT_083112E0)
+        return 32;
+    return -1;
+}
+
+// Does an item of ItemType fit at cell Base of a grid of Cells cells and Columns columns (8 in all of them)?
+static bool ItemFitsInGrid(int Base, int ItemType, int Columns, int Cells)
+{
+    if (Base < 0 || Columns <= 0 || ItemType < 0 || ItemType >= MAX_ITEM)
+        return false;
+    if (Cells < 0)
+        return true;
+    ITEM_ATTRIBUTE* p = &ItemAttribute[ItemType];
+    int Column = Base % Columns;
+    int Row    = Base / Columns;
+    int Rows   = Cells / Columns;
+    int w = p->Width ? p->Width : 1;
+    int h = p->Height ? p->Height : 1;
+    return Column + w <= Columns && Row + h <= Rows;
+}
+#endif
+
 // @ 0x004C77D0 - inserts the packet item (Item = the 4 bytes) into the chest DAT_083A4E98 (8 x 15 grid): writes
 // the item into each Width x Height cell starting at Index. Type 0xFF (empty): does nothing.
 //
@@ -3252,6 +3284,11 @@ void WarehouseInsertItem(int Index, BYTE* Item)
     int Type = ItemGetTypeFromBytes(Item);
     if (Type == 0xFF)
         return;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): slot outside the chest (8 x 15) or item past its edge is dropped (audit C2).
+    if (!ItemFitsInGrid(Index, Type, 8, 120))
+        return;
+#endif
 
     ITEM_ATTRIBUTE* p = &ItemAttribute[Type];
 
@@ -3561,6 +3598,30 @@ void InsertItemIntoInterface(ITEM* Inventory, int Width, int Height, int Index, 
     int Type = ItemGetTypeFromBytes(Item);
     if (Type == 0xFF)
         return;
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004C7D50 - the slot comes from the packet: outside the grid (or an item that
+    // spills past its edge) is dropped. Equipment: 0..11; bag: Index - 12 in the 8 x 8 grid; other grids: Index in
+    // Width x Height (and inside the real array). Audit C2. SECURITY FIX (2026-12-03).
+    {
+        int Cells = Width * Height;
+        int RealCells = ItemGridCells(Inventory);
+        if (RealCells >= 0 && RealCells < Cells)
+            Cells = RealCells;
+        if (Index < 0)
+            return;
+        if (Inventory == InventoryItems)
+        {
+            if (Index >= 12 && !ItemFitsInGrid(Index - 12, Type, Width, Cells))
+                return;
+            if (Index < 12 && (Type < 0 || Type >= MAX_ITEM))
+                return;
+        }
+        else if (!ItemFitsInGrid(Index, Type, Width, Cells))
+        {
+            return;
+        }
+    }
+#endif
 
     if (Inventory == InventoryItems)
     {
@@ -3678,6 +3739,19 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
         return;
     }
 
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+    // CUSTOM (CUSTOM_FIX_RECV_BOUNDS): 0x004C84F0 - the slot comes from the packet: outside the grid is dropped; the
+    // cells erased below are also kept inside it (audit C2). SECURITY FIX (2026-12-03).
+    int iGridCells = ItemGridCells(Inventory);
+    {
+        int Slot = (Inventory == InventoryItems && Index >= 12) ? Index - 12 : Index;
+        if (Index < 0 || (iGridCells >= 0 && Slot >= iGridCells && !(Inventory == InventoryItems && Index < 12)))
+        {
+            return;
+        }
+    }
+#endif
+
     if (Inventory == DAT_083A4600)
     {
         BackUpYourInven(Index, Inventory);
@@ -3736,6 +3810,10 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
             {
                 for (x = pItem->Unknown3E; x < pItem->Unknown3E + w; x++)
                 {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                    if (y < 0 || x < 0 || (iGridCells >= 0 && y * Width + x >= iGridCells))
+                        continue;
+#endif
                     ITEM* pCell = &Inventory[y * Width + x];
 
                     pCell->Type = -1;
@@ -3763,6 +3841,10 @@ void DeleteItemSlot(int Index, ITEM* Inventory, int Width)
         {
             for (x = pItem->Unknown3E; x < pItem->Unknown3E + w; x++)
             {
+#ifdef CUSTOM_FIX_RECV_BOUNDS
+                if (y < 0 || x < 0 || (iGridCells >= 0 && y * Width + x >= iGridCells))
+                    continue;
+#endif
                 ITEM* pCell = &Inventory[y * Width + x];
 
                 pCell->Type = -1;
@@ -6200,6 +6282,79 @@ PutBack:
 // Distribution code: 0x004DCAFD is CALL IsBowModel3D (0x08B6939D, stub area) + NOP + JNZ.
 // SpdMu97x graft points (SPD_ITEM_EXTENDED): 0x004DCB59, 0x004DCB1E, 0x004DCE1D, 0x004DCE9C, 0x004DCF1E,
 // 0x004DD11E, 0x004DD13B.
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+// Box (640x480 virtual screen) of the RenderItemInBox call in progress; RenderItem3D consumes it.
+static bool  g_ItemFitBoxValid = false;
+static float g_ItemFitBoxX, g_ItemFitBoxY, g_ItemFitBoxW, g_ItemFitBoxH;
+
+// Projects the model's vertices (BoneTransform already computed by b->Animation) at Position / *Scale and,
+// if the drawing leaves the box by more than the margin, shrinks *Scale and moves Position to center it.
+// Ratio is the one RenderItem3D used to pull Target toward the camera (the new position follows the same rule).
+static void FitItemModelToBox(BMD* b, vec3_t Position, float Ratio, float* Scale)
+{
+    float MinX = 1e9f, MinY = 1e9f, MaxX = -1e9f, MaxY = -1e9f;
+    int Count = 0;
+    for (int i = 0; i < b->NumMeshs; i++)
+    {
+        Mesh_t* m = &b->Meshs[i];
+        for (int j = 0; j < m->NumVertices; j++)
+        {
+            Vertex_t* v = &m->Vertices[j];
+            vec3_t p;
+            vec3_t World;
+            VectorTransform(v->Position, BoneTransform[v->Node], p);
+            World[0] = Position[0] + p[0] * *Scale;
+            World[1] = Position[1] + p[1] * *Scale;
+            World[2] = Position[2] + p[2] * *Scale;
+            int sx, sy;
+            ProjectWorldToScreen(World, &sx, &sy);
+            if (sx < MinX) MinX = (float)sx;
+            if (sx > MaxX) MaxX = (float)sx;
+            if (sy < MinY) MinY = (float)sy;
+            if (sy > MaxY) MaxY = (float)sy;
+            Count++;
+        }
+    }
+    if (Count == 0)
+        return;
+
+    // Margin: the original models go a little past their cells (the inventory always looked like that).
+    float MarginX = g_ItemFitBoxW * 0.15f + 3.f;
+    float MarginY = g_ItemFitBoxH * 0.15f + 3.f;
+    if (MinX >= g_ItemFitBoxX - MarginX && MaxX <= g_ItemFitBoxX + g_ItemFitBoxW + MarginX &&
+        MinY >= g_ItemFitBoxY - MarginY && MaxY <= g_ItemFitBoxY + g_ItemFitBoxH + MarginY)
+    {
+        return;
+    }
+
+    float DrawW = MaxX - MinX;
+    float DrawH = MaxY - MinY;
+    float Factor = 1.f;
+    if (DrawW > g_ItemFitBoxW * 0.95f && DrawW > 0.f)
+        Factor = g_ItemFitBoxW * 0.95f / DrawW;
+    if (DrawH > g_ItemFitBoxH * 0.95f && DrawH > 0.f && g_ItemFitBoxH * 0.95f / DrawH < Factor)
+        Factor = g_ItemFitBoxH * 0.95f / DrawH;
+
+    // Scaling is around Position: the drawing's center moves toward Position's projection.
+    int px, py;
+    ProjectWorldToScreen(Position, &px, &py);
+    float CenterX = px + ((MinX + MaxX) * 0.5f - px) * Factor;
+    float CenterY = py + ((MinY + MaxY) * 0.5f - py) * Factor;
+    int NewX = (int)(px + (g_ItemFitBoxX + g_ItemFitBoxW * 0.5f - CenterX));
+    int NewY = (int)(py + (g_ItemFitBoxY + g_ItemFitBoxH * 0.5f - CenterY));
+
+    vec3_t Target;
+    vec3_t Direction;
+    CreateScreenVector(NewX, NewY, Target);     // also rewrites MousePosition (the camera; same value)
+    Direction[0] = Target[0] - MousePosition[0];
+    Direction[1] = Target[1] - MousePosition[1];
+    Direction[2] = Target[2] - MousePosition[2];
+    VectorMA(MousePosition, Ratio, Direction, Position);
+
+    *Scale *= Factor;
+}
+#endif
+
 void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Select, int PickUp)
 {
     float Scale;
@@ -6346,6 +6501,10 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
         }
     }
 
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+    // Resting angle, before the spin below: the fit to the box is measured with it (see the call).
+    float FitRestAngle = ObjectSelect.Angle[1];
+#endif
     if (Select == 1)
     {
         ObjectSelect.Angle[1] = WorldTime * 0.45f;
@@ -6539,6 +6698,32 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
         Scale = 0.0025f;
     }
 
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+    // FIX (2026-12-04, found in game): the fit was measured with the pose of the frame. A selected item spins
+    // (Angle[1] = WorldTime * 0.45f above), so its projected size changed every frame and the scale and the
+    // center followed it: wings and swords moved back and forth while spinning. The fit is now measured with the
+    // resting angle, the same every frame; the spin only turns the model, as in the original.
+    if (g_ItemFitBoxValid)
+    {
+        g_ItemFitBoxValid = false;
+        float SpinAngle = ObjectSelect.Angle[1];
+        ObjectSelect.Angle[1] = FitRestAngle;
+        b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
+        // FIX (2026-12-04, found in game): an item in the hand (PickUp) is drawn nearer the camera (Ratio 0.07
+        // in place of 0.1), so it looks bigger, as the armor pieces do. Measured at that distance it left the box
+        // and was shrunk below its size in the cell. The fit is measured at the resting distance and the result
+        // is then brought nearer along the same line, so every item grows by the same amount when picked.
+        vec3_t FitPosition;
+        VectorMA(MousePosition, 0.1f, Direction, FitPosition);
+        FitItemModelToBox(b, FitPosition, 0.1f, &Scale);
+        float Near = Ratio / 0.1f;
+        Position[0] = MousePosition[0] + (FitPosition[0] - MousePosition[0]) * Near;
+        Position[1] = MousePosition[1] + (FitPosition[1] - MousePosition[1]) * Near;
+        Position[2] = MousePosition[2] + (FitPosition[2] - MousePosition[2]) * Near;
+        ObjectSelect.Angle[1] = SpinAngle;
+    }
+#endif
+
     b->Animation(BoneTransform, 0.f, 0.f, 0, ObjectSelect.Angle, ObjectSelect.HeadAngle, false, false);
 
     Armor.Object.Type = (short)Type;
@@ -6578,7 +6763,24 @@ void RenderItem3D(int Type, int ItemLevel, int Option1, vec3_t Target, int Selec
 // branch 0x100 do the same computation (two blocks in the binary).
 //
 // SpdMu97x graft point (SPD_ITEM_EXTENDED): 0x004DD2F9 (extended ranges).
+#ifdef CUSTOM_FIX_ITEM_BOX_FIT
+static void RenderItemInBoxBody(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8);
+
 void RenderItemInBox(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+{
+    g_ItemFitBoxX = x;
+    g_ItemFitBoxY = y;
+    g_ItemFitBoxW = Width;
+    g_ItemFitBoxH = Height;
+    g_ItemFitBoxValid = true;
+    RenderItemInBoxBody(x, y, Width, Height, Type, Level, Param7, Param8);
+    g_ItemFitBoxValid = false;  // paths that exit without drawing
+}
+
+static void RenderItemInBoxBody(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+#else
+void RenderItemInBox(float x, float y, float Width, float Height, int Type, int Level, int Param7, int Param8)
+#endif
 {
     vec3_t Position;
     BYTE   Select = 0;
@@ -9975,7 +10177,7 @@ void RenderCharacterInfoWindow(int x, int y)
     RenderText(x + 0xE, y + 0xF0, Text, (unsigned int)WindowWidth * 70 / 640, true, 0);
     SelectObject(g_hTextMeasureDC, g_hFontNormal);
 
-    sprintf(Text, GlobalText[211], (WORD)CharacterAttribute->Life, (WORD)CharacterAttribute->LifeMax);
+    sprintf(Text, GlobalText[211], (int)HeroLife, (int)HeroLifeMax);   // FIX HP 32 bits (2026-12-03)
     g_dwTextBackColor_RGBA = 0x80000000;
     g_dwTextColor_RGBA     = 0xFFFFFFFF;
     RenderText(x + 0x18, y + 0x104, Text, (unsigned int)WindowWidth * 130 / 640, false, 0);
@@ -9987,7 +10189,7 @@ void RenderCharacterInfoWindow(int x, int y)
     RenderText(x + 0xE, y + 0x12C, Text, (unsigned int)WindowWidth * 70 / 640, true, 0);
     SelectObject(g_hTextMeasureDC, g_hFontNormal);
 
-    sprintf(Text, GlobalText[213], (WORD)CharacterAttribute->Mana, (WORD)CharacterAttribute->ManaMax);
+    sprintf(Text, GlobalText[213], (int)HeroMana, (int)HeroManaMax);   // FIX MP 32 bits (2026-12-03)
     g_dwTextBackColor_RGBA = 0x80000000;
     g_dwTextColor_RGBA     = 0xFFFFFFFF;
     RenderText(x + 0x18, y + 0x140, Text, (unsigned int)WindowWidth * 130 / 640, false, 0);

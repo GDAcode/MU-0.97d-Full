@@ -75,7 +75,11 @@ public:
 	~Banco() { Desconecta(); }
 
 	// Tries the drivers from newest to oldest. erro: the ODBC message.
+	// SECURITY FIX (2026-12-03) N36: a host that is not this machine (see HostLocal) is only reached with
+	// Encrypt=yes and the server certificate validated; the drivers without encryption are not tried.
 	bool Conecta(const Conexao& c, std::wstring& erro);
+	// 127.0.0.1, localhost, (local), ".", ::1 (with or without "tcp:", "\\instance" or ",port").
+	static bool HostLocal(const std::wstring& host);
 	void Desconecta();
 	bool Conectado() const { return m_dbc != SQL_NULL_HDBC; }
 	const std::wstring& Driver() const { return m_driver; }

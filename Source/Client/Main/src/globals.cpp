@@ -23,6 +23,10 @@ CWsctlc SocketClient;
 
 CHARACTER_ATTRIBUTE* CharacterAttribute;
 CHARACTER_MACHINE*   CharacterMachine;
+DWORD HeroLife = 0;         // FIX HP 32 bits (2026-12-03), see globals.h
+DWORD HeroLifeMax = 0;
+DWORD HeroMana = 0;         // FIX MP 32 bits (2026-12-03), see globals.h
+DWORD HeroManaMax = 0;
 
 DIALOG_SCRIPT g_DialogScript[MAX_DIALOG];
 char GlobalText[MAX_GLOBAL_TEXT][MAX_GLOBAL_TEXT_STRING];      // 0x0822908C (up to 0x0827246C)

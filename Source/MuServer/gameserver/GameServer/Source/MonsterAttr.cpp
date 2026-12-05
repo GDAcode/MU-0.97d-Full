@@ -54,7 +54,10 @@ void CMonsterAttr::LoadAttr(char *filename)
 		{
 			m_MonsterAttr[n].m_Index = (int)TokenNumber;
 			Token = (*GetToken)(); m_MonsterAttr[n].m_Rate			= (int)TokenNumber;
-			Token = (*GetToken)(); strcpy(m_MonsterAttr[n].m_Name, TokenString);
+			Token = (*GetToken)();
+			// SECURITY FIX N35 (2026-12-03): the name (up to 99 chars) was strcpy'd into m_Name[20]
+			strncpy(m_MonsterAttr[n].m_Name, TokenString, sizeof(m_MonsterAttr[n].m_Name)-1);
+			m_MonsterAttr[n].m_Name[sizeof(m_MonsterAttr[n].m_Name)-1] = 0;
 			Token = (*GetToken)(); m_MonsterAttr[n].m_Level			= (int)TokenNumber;
 			Token = (*GetToken)(); m_MonsterAttr[n].m_Hp			= (int)TokenNumber;
 			Token = (*GetToken)(); m_MonsterAttr[n].m_Mp			= (int)TokenNumber;

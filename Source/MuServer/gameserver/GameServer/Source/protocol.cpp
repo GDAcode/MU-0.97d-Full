@@ -203,12 +203,19 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 			{
 				LogAdd("Error-L1 : Socket Serial %s %d o_serial:%d serial:%d ", gObj[aIndex].AccountID, protoNum, gNSerialCheck[aIndex].GetSerial(), serial);
 				CloseClient(aIndex);
+				// SECURITY FIX N9 (2026-12-03): do not process the forged/replayed packet.
+				return;
 			}
 		}
 	}
 	
 	if( protoNum == 0xF1 || protoNum == 0xF3 )
 	{
+		// SECURITY FIX N23 (2026-12-03): the F1/F3 branch had no size check (the subcode is byte 3)
+		if( aLen < 4 )
+		{
+			return;
+		}
 		switch( protoNum )
 		{
 		case 0x0E :	// 사용자 접속 체크
@@ -257,12 +264,15 @@ void ProtocolCore(BYTE protoNum, BYTE *aRecv, int aLen, int aIndex, BOOL Encrypt
 				//ObjectMapJoinPositionSend(aIndex);	// 자신의 위치를 보낸다.
 				break;
 			case 0x06 :	// 레벨업 포인트가 더해졌다.
+				// SECURITY FIX N23 (2026-12-03): only in game (it ran on the character select screen)
+				if( gObjIsGamePlaing(&gObj[aIndex]) == FALSE ) break;
 				CGLevelUpPointAdd((LPPMSG_LVPOINTADD)aRecv, aIndex);
 				break;
 			case 0x12 :
 				gObjMoveDataLoadingOK(aIndex);
 				break;
 			case 0x30 :	// 0.96.40: teclas de skill (T27)
+				if( gObjIsGamePlaing(&gObj[aIndex]) == FALSE ) break;	// SECURITY FIX N23 (2026-12-03)
 				GCSkillKeyRecv(aRecv, aIndex);
 				break;
 			}
@@ -649,7 +659,9 @@ void CGCheckMainRecv(LPPMSG_CHECK_MAINEXE_RESULT lpMsg, int aIndex)
 {
 	// 0.96.40 (0x00415570): the Webzen IP is a different one, always applies and sets m_InWebzen, which takes the
 	// character out of CPacketCheckSum
-	if( strcmp(gObj[aIndex].Ip_addr , "218.234.76.33") == 0 ) 
+	// SECURITY FIX N28 (2026-12-03): the main.exe check was skipped for a fixed Webzen office IP. Off:
+	// behind a proxy/NAT that happened to have this address, any client would skip the check.
+	if( 0 && strcmp(gObj[aIndex].Ip_addr , "218.234.76.33") == 0 ) 
 	{
 		gObj[aIndex].CheckSumTime = 0;
 		gObj[aIndex].m_InWebzen = 1;
@@ -705,7 +717,7 @@ void GCResultSend(int aIndex, BYTE headcode, BYTE result)
 //----------------------------------------------------------------------------
 // [0xF3][0x05] 레벨이 업 되었다고 알린다.
 // 0.96.40 (0x00417AB0)
-void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, WORD MaxLife, WORD MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint)
+void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, int MaxLife, int MaxMana, WORD MaxBP, short AddPoint, short MaxAddPoint)
 {
 	PMSG_LEVELUP pMsg;
 
@@ -715,11 +727,14 @@ void GCLevelUpMsgSend(int aIndex, WORD Level, BYTE LevelUpPoint, WORD MaxLife, W
 	pMsg.subcode		= 0x05;
 	pMsg.Level			= Level;
 	pMsg.LevelUpPoint	= LevelUpPoint;
-	pMsg.MaxLife        = MaxLife;
-	pMsg.MaxMana        = MaxMana;
+	pMsg.MaxLife        = (WORD)MaxLife;
+	pMsg.MaxMana        = (WORD)MaxMana;
 	pMsg.MaxBP          = MaxBP;
 	pMsg.AddPoint       = AddPoint;
 	pMsg.MaxAddPoint    = MaxAddPoint;
+	pMsg.Pad12          = 0;
+	pMsg.MaxLife32      = MaxLife;
+	pMsg.MaxMana32      = MaxMana;
 
 	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 }
@@ -741,6 +756,10 @@ void CGLevelUpPointAdd(LPPMSG_LVPOINTADD lpMsg, int aIndex)
 	pMsg.h.size		= sizeof(pMsg);
 	pMsg.subcode	= 0x06;
 	pMsg.ResultType	= 0;
+	pMsg.MaxLifeAndMana   = 0;
+	pMsg.MaxBP            = 0;
+	pMsg.Pad0A            = 0;
+	pMsg.MaxLifeAndMana32 = 0;
 	if( gObjLevelUpPointAdd(lpMsg->Type, &gObj[aIndex])==TRUE)
 	{
 		pMsg.ResultType	= (0x01<<4);
@@ -749,9 +768,11 @@ void CGLevelUpPointAdd(LPPMSG_LVPOINTADD lpMsg, int aIndex)
 		{
 		case 2 : // 체력 
 			pMsg.MaxLifeAndMana = (WORD)(gObj[aIndex].MaxLife);
+			pMsg.MaxLifeAndMana32 = (int)(gObj[aIndex].MaxLife);
 			break;
 		case 3 : // 에너지
 			pMsg.MaxLifeAndMana = (WORD)(gObj[aIndex].MaxMana);
+			pMsg.MaxLifeAndMana32 = (int)(gObj[aIndex].MaxMana);
 			break;
 		}
 		// 0.96.40: max AG is recalculated and goes in the reply
@@ -1036,7 +1057,7 @@ void ObjectMapJoinPositionSend(short aIndex)
 
 //////////////////////////////////////////////////////////////////////////////
 // [0x26] 캐릭터에게 생명력을 다시 채워준다.
-void GCReFillSend(int aIndex, WORD Life, BYTE Ipos, BYTE flag)
+void GCReFillSend(int aIndex, int Life, BYTE Ipos, BYTE flag)
 {
 	PMSG_REFILL	pMsg;
 	
@@ -1047,11 +1068,12 @@ void GCReFillSend(int aIndex, WORD Life, BYTE Ipos, BYTE flag)
 	pMsg.LifeH		= HIBYTE(Life);
 	pMsg.LifeL		= LOBYTE(Life);
 	pMsg.Flag		= 0;
+	pMsg.Life32		= Life;
 	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
 }
 
 // 0.96.40 (0x00429050): 0x27 has 8 bytes, with BP after mana (the flag is not sent).
-void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag, WORD BP)
+void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag, WORD BP)
 {
 	if( aIndex < 0  || aIndex > MAX_OBJECT-1 )
 	{
@@ -1060,45 +1082,36 @@ void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag, WORD BP)
 	}
 	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) return;
 
-	BYTE pMsg[8];
+	// FIX MP 32 bits (2026-12-03): 12 bytes; [4]/[5] wrapped above 65535 (and the old short went
+	// negative above 32767), the real value goes at +8.
+	BYTE pMsg[12];
 
 	pMsg[0] = PMHC_BYTE;
 	pMsg[1] = sizeof( pMsg );
 	pMsg[2] = 0x27;
 	pMsg[3] = Ipos;
-	pMsg[4] = HIBYTE(Mana);
-	pMsg[5] = LOBYTE(Mana);
+	pMsg[4] = HIBYTE((WORD)Mana);
+	pMsg[5] = LOBYTE((WORD)Mana);
 	pMsg[6] = HIBYTE(BP);
 	pMsg[7] = LOBYTE(BP);
+	*(int*)(pMsg + 8) = Mana;
 	DataSend(aIndex, pMsg, pMsg[1]);
 }
 
 //////////////////////////////////////////////////////////////////////////////
 // [0x27] 캐릭터에게 마나 량을 알린다.
-void GCManaSend(int aIndex, short Mana, BYTE Ipos, BYTE flag)
+void GCManaSend(int aIndex, int Mana, BYTE Ipos, BYTE flag)
 {
-	if( aIndex < 0  || aIndex > MAX_OBJECT-1 ) 
+	// FIX MP 32 bits (2026-12-03): same 12-byte packet as the version with BP (the client reads the BP at
+	// [6]/[7] and the real Mana at +8; the old 7-byte packet left them out).
+	if( aIndex < 0  || aIndex > MAX_OBJECT-1 )
 	{
 		LogAdd("return %s %d", __FILE__, __LINE__);
 		return;
 	}
-	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) 
-	{
-		//LogAdd("%s return %s %d", gObj[aIndex].Name, __FILE__, __LINE__);
-		return;
-	}
-
-	PMSG_MANASEND	pMsg;
-	
-	pMsg.h.c		= PMHC_BYTE;
-	pMsg.h.headcode = 0x27;
-	pMsg.h.size		= sizeof( pMsg );
-	pMsg.IPos       = Ipos;
-	pMsg.ManaH		= HIBYTE(Mana);
-	pMsg.ManaL		= LOBYTE(Mana);
-	pMsg.Flag		= 0;
-
-	DataSend(aIndex, (LPBYTE)&pMsg, pMsg.h.size);
+	if( gObj[aIndex].Type != OBJTYPE_CHARACTER ) return;
+	WORD BP = (Ipos == 0xFE) ? (WORD)(gObj[aIndex].MaxBP+gObj[aIndex].AddBP) : (WORD)gObj[aIndex].BP;
+	GCManaSend(aIndex, Mana, Ipos, flag, BP);
 }	
 
 //////////////////////////////////////////////////////////////////////////////

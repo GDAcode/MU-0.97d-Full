@@ -129,6 +129,11 @@ struct SDHP_DBCHAR_INFORESULT
 	BYTE DbVersion;	// 7C5
 	BYTE AccountCtlCode;	// 7C6
 	BYTE dbQuest[50];	// 7C7
+	// FIX HP 32 bits (2026-12-03): Life/Mana x10 in 32 bits (GS +0x3BC); the WORDs above wrapped.
+	int Life32;
+	int MaxLife32;
+	int Mana32;
+	int MaxMana32;
 	/*
 	WORD Leadership;	// 7FA
 	WORD ChatLitmitTime;	// 7FC
@@ -259,6 +264,11 @@ struct SDHP_DBCHAR_INFOSAVE
 	int PkTime;	// 7B4
 	BYTE dbQuest[50];	// 7B8
 	BYTE CharInfoSave;	// 7EA
+	// FIX HP 32 bits (2026-12-03): Life/Mana x10 in 32 bits (GS +0x3AC); the WORDs above wrapped.
+	int Life32;
+	int MaxLife32;
+	int Mana32;
+	int MaxMana32;
 	/*
 	WORD Leadership;	// 7EC
 	WORD ChatLitmitTime;	// 7EE

@@ -2208,6 +2208,9 @@ std::vector<std::wstring> Doc::Valida() const
 	for (int i = 0; i < (int)lista.size(); ++i)
 		if (i != atual && lista[(size_t)i].f && lista[(size_t)i].f->carregado)
 			lista[(size_t)i].f->Valida(erros);
+	// SECURITY FIX (2026-12-03) N18/N34: checks across the rows (gate target, shop item).
+	if (validaExtra)
+		validaExtra(*this, erros);
 	return erros;
 }
 
@@ -2257,6 +2260,22 @@ bool Doc::ColaLinha(int k, const std::vector<std::wstring>& v, std::wstring& err
 // ---------------------------------------------------------------------------------------------
 // Gravar
 
+// SECURITY FIX (2026-12-03) N34: a name that does not exist yet in the backup folder: "shop1.txt", then
+// "shop1-2.txt", "shop1-3.txt"... ("" if there is none up to 999).
+static std::wstring NomeBackupLivre(const std::wstring& pasta, const std::wstring& nome)
+{
+	const size_t ponto = nome.find_last_of(L'.');
+	const std::wstring base = ponto == std::wstring::npos ? nome : nome.substr(0, ponto);
+	const std::wstring ext = ponto == std::wstring::npos ? L"" : nome.substr(ponto);
+	for (int n = 1; n < 1000; ++n)
+	{
+		const std::wstring p = pasta + L"\\" + (n == 1 ? nome : base + L"-" + std::to_wstring(n) + ext);
+		if (GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+			return p;
+	}
+	return L"";
+}
+
 bool Grava(Fonte& f, const std::wstring& pastaBackup, std::vector<std::wstring>& gravados, std::wstring& erro)
 {
 	if (!f.carregado || !f.Mudou())
@@ -2287,8 +2306,10 @@ bool Grava(Fonte& f, const std::wstring& pastaBackup, std::vector<std::wstring>&
 		}
 		if (atual == novo[i] && !f.forcar)
 			continue;
-		const std::wstring bk = pastaBackup + L"\\" + NomeArquivo(f.caminhos[i]);
-		if (!CopyFileW(f.caminhos[i].c_str(), bk.c_str(), TRUE) && GetLastError() != ERROR_FILE_EXISTS)
+		// SECURITY FIX (2026-12-03) N34: before, ERROR_FILE_EXISTS counted as success, so a second file with the
+		// same name (another folder) in the same save had no backup. Now each copy gets a free name.
+		const std::wstring bk = NomeBackupLivre(pastaBackup, NomeArquivo(f.caminhos[i]));
+		if (bk.empty() || !CopyFileW(f.caminhos[i].c_str(), bk.c_str(), TRUE))
 		{
 			erro = Tf(L"could not copy to the backup: %s", L"não consegui copiar para o backup: %s", L"no se pudo copiar a la copia de seguridad: %s", L"không chép được sang bản sao lưu: %s", bk.c_str());
 			return false;
@@ -2316,8 +2337,8 @@ bool GravaComo(Fonte& f, const std::wstring& caminho, const std::wstring& pastaB
 	if (GetFileAttributesW(caminho.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
 		CreateDirectoryW(pastaBackup.c_str(), nullptr);
-		const std::wstring bk = pastaBackup + L"\\" + NomeArquivo(caminho);
-		if (!CopyFileW(caminho.c_str(), bk.c_str(), TRUE) && GetLastError() != ERROR_FILE_EXISTS)
+		const std::wstring bk = NomeBackupLivre(pastaBackup, NomeArquivo(caminho));	// SECURITY FIX (2026-12-03) N34
+		if (bk.empty() || !CopyFileW(caminho.c_str(), bk.c_str(), TRUE))
 		{
 			erro = Tf(L"could not copy to the backup: %s", L"não consegui copiar para o backup: %s", L"no se pudo copiar a la copia de seguridad: %s", L"không chép được sang bản sao lưu: %s", bk.c_str());
 			return false;
@@ -2920,7 +2941,9 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		d->fabS = [cpS](const std::wstring& p) -> std::unique_ptr<Fonte> {
 			auto f = Txt(NomeArquivo(p), { p }, true, cpS, Plano(10, false, false), [](int, int c) -> Loc {
 				// CGate (Gate.h): every field is BYTE (m_Level too).
-				static const long long mx[9] = { 3, 255, 255, 255, 255, 255, 255, 8, 255 };
+				// SECURITY FIX (2026-12-03) N18: Map (column 1) up to MAX_MAP-1 = 16 (define.h: MAX_MAP 17); a gate to
+				// map 17+ makes the GS index MapC[] out of its array when someone walks into it.
+				static const long long mx[9] = { 3, 16, 255, 255, 255, 255, 255, 8, 255 };
 				return (c >= 0 && c < 9) ? N(1 + c, 0, mx[c]) : Loc();
 			});
 			FonteTxt* fp = f.get();
@@ -2943,6 +2966,24 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 		d->chaveMax = 254;
 		d->chaveTexto = [](int k, int) { return Dec(k); };
 		d->chaveLivre = [dp](int) { return Livre(dp, 1, 99); };
+		// SECURITY FIX (2026-12-03) N18: a non-zero Target (column 6) must be a gate of this gate.txt; the GS
+		// moves the player to m_TargetGate with no check (a missing gate sends him to map/coordinates 0).
+		d->validaExtra = [](const Doc& doc, std::vector<std::wstring>& erros) {
+			if (!doc.s || !doc.s->carregado)
+				return;
+			for (int k : doc.linhas)
+			{
+				if (!doc.s->Tem(k))
+					continue;
+				const long long alvo = _atoi64(doc.s->Le(k, 6).c_str());
+				if (alvo != 0 && (alvo < INT_MIN || alvo > INT_MAX || !doc.s->Tem((int)alvo)))
+					erros.push_back(Tf(L"[%s] Target: gate %lld does not exist in %s (use 0 for no target or create the gate)",
+						L"[%s] Destino: o gate %lld não existe em %s (use 0 para sem destino ou crie o gate)",
+						L"[%s] Destino: el portal %lld no existe en %s (use 0 para sin destino o cree el portal)",
+						L"[%s] Đích: cổng %lld không tồn tại trong %s (dùng 0 nếu không có đích hoặc tạo cổng)",
+						Dec(k).c_str(), alvo, doc.s->nome.c_str()));
+			}
+		};
 		d->cols = {
 			Col(L"Flag", L"Flag", L"Flag", L"Cờ", 0, 0, 50),
 			Col(L"Map", L"Mapa", L"Mapa", L"Bản đồ", 1, 0, 56),
@@ -3031,7 +3072,9 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 			});
 			FonteTxt* fp = f.get();
 			f->poeChave = PoeChave0;
-			f->maxPorArquivo = 255;		// LoadAttr stops after MAX_MONSTERATTRIBUTE (255) entries
+			// SECURITY FIX (2026-12-03) N34: LoadAttr (MonsterAttr.cpp) shows "Monster attribute max over" and stops
+			// as soon as it reads entry 255 (n > MAX_MONSTERATTRIBUTE-1): 254 entries at most.
+			f->maxPorArquivo = 254;
 			f->modeloPara = [fp](int) { auto k = fp->Chaves(); return k.empty() ? -1 : k.back(); };
 			return f;
 		};
@@ -3387,6 +3430,33 @@ std::vector<std::unique_ptr<Doc>> CriaDocs(const std::wstring& sv, const std::ws
 				return itens->ValorLado(t, col, true);
 		return L"";
 	});
+
+	// SECURITY FIX (2026-12-03) N34: a shop item that does not exist in item(Kor).txt was only marked on the grid
+	// (PosicoesLoja -2) and could be saved; the GS cannot place it. Now it blocks the save (only when the
+	// server item(Kor).txt is loaded; only the shop files with edits are checked).
+	for (auto& d : docs)
+		if (d->id == L"lojas")
+			d->validaExtra = [itens](const Doc& doc, std::vector<std::wstring>& erros) {
+				if (!itens || !itens->s || !itens->s->carregado)
+					return;
+				for (int i = 0; i < doc.Arquivos(); ++i)
+				{
+					const Fonte* f = doc.ArquivoFonte(i);
+					if (!f || !f->carregado || !f->Mudou())
+						continue;
+					const std::vector<int> ks = f->ChavesEmOrdem();
+					for (size_t n = 0; n < ks.size(); ++n)
+					{
+						const long long g = _atoi64(f->Le(ks[n], 0).c_str()), x = _atoi64(f->Le(ks[n], 1).c_str());
+						if (g < 0 || g > 15 || x < 0 || x > 31 || !itens->TemS((int)(g * 32 + x)))
+							erros.push_back(Tf(L"[%s #%d] item %lld/%lld does not exist in item(Kor).txt: the GameServer cannot put it in the shop",
+								L"[%s #%d] o item %lld/%lld não existe no item(Kor).txt: o GameServer não consegue colocá-lo na loja",
+								L"[%s #%d] el objeto %lld/%lld no existe en item(Kor).txt: el GameServer no puede ponerlo en la tienda",
+								L"[%s #%d] vật phẩm %lld/%lld không có trong item(Kor).txt: GameServer không thể đặt vào cửa hàng",
+								f->nome.c_str(), (int)n + 1, g, x));
+					}
+				}
+			};
 
 	for (auto& d : docs)
 		d->Monta();
