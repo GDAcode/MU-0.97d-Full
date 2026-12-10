@@ -13,3 +13,5 @@ ZoneTool.ini
 MuServer/tools/backup/
 # Created by Start.bat, removed by Stop.bat
 MuServer/.subst_M
+# Local work notes and tools, never published
+.dev/
